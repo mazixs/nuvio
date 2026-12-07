@@ -1543,11 +1543,11 @@ websockets==17.0.1 \
     # via
     #   uvicorn
     #   yt-dlp
-yt-dlp==2026.11.22.232654.dev0 \
-    --hash=sha256:2b1653919d9599e9409f0ad1ac49f4eaffde85e0f20e89563c1aaf79526d5ecf \
-    --hash=sha256:7299b17cdf2a2ac9590a162289d208422c5d04d389036540fe8119f4f9ea3a84
+yt-dlp==2026.12.6.3813.dev0 \
+    --hash=sha256:89c7f7f3fa5e69ed3951c7ff8e456541b7e85ceedefe7b895841be92ad62d7a6 \
+    --hash=sha256:af52131cf6ef0229e64ee9e240d3da0befd8c3cecaf413a26df208e8c0045122
     # via -r requirements.in
-yt-dlp-ejs==0.8.0 \
-    --hash=sha256:79300e5fca7f937a1eeede11f0456862c1b41107ce1d726871e0207424f4bdb4 \
-    --hash=sha256:d5fa1639f63b5c4af8d932495f60689d5370f1a095782c944f7f62a303eb104e
+yt-dlp-ejs==0.9.0 \
+    --hash=sha256:26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b \
+    --hash=sha256:2a2c83c142f2db31bb088bbd40eb29ea3cd4740d501d7d4d895a7d29f3582561
     # via yt-dlp
