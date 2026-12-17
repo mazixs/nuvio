@@ -1,6 +1,6 @@
 # === ОПИСАНИЯ, ПРИВЕТСТВИЯ, ПОДСКАЗКИ ===
 WELCOME_MESSAGE = """
-👋 Привет! Я бот для скачивания видео и фото-постов с YouTube, TikTok, Instagram, Rutube и VK.
+👋 Привет! Я бот для скачивания видео и фото-постов с YouTube, TikTok, Instagram, Rutube, VK Video и X.
 
 Отправь ссылку на видео или публикацию, и я помогу ее скачать.
 Используй /help для получения подробной информации.
@@ -11,6 +11,7 @@ WELCOME_MESSAGE = """
 • Instagram (видео, фото-посты и карусели)
 • Rutube
 • VK Video
+• X (Twitter) - видео из публичных постов
 
 По вопросам и предложениям обращайтесь к администратору бота.
 """
@@ -40,6 +41,7 @@ HELP_MESSAGE = """
 • Instagram (видео, фото-посты и карусели)
 • Rutube
 • VK Video
+• X (Twitter) - видео из публичных постов
 
 ⚠️ *Ограничения:*
 - Обычно максимальная длительность видео: 3 часа. Длинные записи VK доступны,
@@ -54,6 +56,9 @@ SPAM_WARNING = (
 )
 
 PROCESSING_MESSAGE = "⏳ Обрабатываю ссылку..."
+DOWNLOAD_QUEUE_FULL = (
+    "⏳ Очередь загрузок заполнена. Отправьте ссылку чуть позже.\nКод ошибки: {error_code}"
+)
 DOWNLOADING_MESSAGE = "⏳ Скачиваю видео..."
 DOWNLOADING_AUDIO_MESSAGE = "⏳ Скачиваю аудио..."
 DOWNLOADING_SUBTITLES_MESSAGE = "⏳ Скачиваю субтитры..."
@@ -69,7 +74,11 @@ DOWNLOAD_FORMAT_PROMPT = (
 # === ОШИБКИ И ПРЕДУПРЕЖДЕНИЯ ===
 INVALID_URL_MESSAGE = (
     "❌ Не удалось распознать ссылку. Отправьте ссылку на видео с YouTube, "
-    "TikTok, Instagram, Rutube или VK Video."
+    "TikTok, Instagram, Rutube, VK Video или X."
+)
+X_NO_VIDEO_WITH_CODE = (
+    "❌ В этом посте X не удалось найти выбранное видео. "
+    "Проверьте номер вложения или отправьте ссылку на сам пост.\nКод ошибки: {error_code}"
 )
 VK_NO_SUITABLE_FORMAT_MESSAGE = (
     "❌ Запись VK доступна, но размер подходящего прямого файла не удалось подтвердить. "

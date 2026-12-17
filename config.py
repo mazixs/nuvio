@@ -140,6 +140,7 @@ MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
 
 # Настройки пула исполнителей для блокирующих задач
 DOWNLOAD_WORKERS = _parse_int_setting("DOWNLOAD_WORKERS", 8, 1, 256)
+DOWNLOAD_QUEUE_SIZE = _parse_int_setting("DOWNLOAD_QUEUE_SIZE", 128, 1, 4096)
 BLOCKING_TASK_TIMEOUT = _parse_int_setting("BLOCKING_TASK_TIMEOUT", 600, 1, 86400)  # сек
 
 # Быстрый путь TikTok: прямая ссылка резолвера вместо yt-dlp.

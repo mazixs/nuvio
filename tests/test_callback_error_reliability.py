@@ -103,6 +103,8 @@ def test_cancel_still_stops_a_spam_limited_session(monkeypatch):
         ("tiktok", "main|tiktok_audio"),
         ("instagram", "main|instagram_audio"),
         ("rutube", "main|rutube_download"),
+        ("x", "main|x_download"),
+        ("x", "main|x_audio"),
         ("vk", "main|vk_audio"),
     ],
 )
@@ -582,6 +584,7 @@ def test_empty_platform_response_does_not_guess_why_access_failed():
         ("tiktok", "tiktok_download"),
         ("instagram", "instagram_download"),
         ("rutube", "rutube_download"),
+        ("x", "x_download"),
         ("vk", "vk_download"),
     ],
 )

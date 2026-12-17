@@ -125,6 +125,7 @@ Users see a safe explanation and an ID in `PREFIX-CATEGORY-RANDOM` format. Inter
 | `IG` | Instagram |
 | `RU` | Rutube |
 | `VK` | VK Video |
+| `X` | X (Twitter) |
 | `TG` | Telegram |
 | `FILE` | Local filesystem |
 | `BOT` | Internal bot workflow |

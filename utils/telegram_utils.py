@@ -13,7 +13,7 @@ import time
 import traceback
 import uuid
 from pathlib import Path
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
 from contextvars import ContextVar
 
 import telegram
@@ -30,12 +30,14 @@ from telegram.ext import ContextTypes
 from config import (
     ADMIN_IDS,
     BLOCKING_TASK_TIMEOUT,
+    DOWNLOAD_QUEUE_SIZE,
     DOWNLOAD_WORKERS,
     MAX_FILE_SIZE,
     TELEGRAM_LOCAL_MODE,
     TEMP_DIR,
 )
 from utils import download_report
+from utils.download_queue import DownloadQueue
 from messages import CSI_INVALID_RATING, CSI_RATING_OUT_OF_RANGE, CSI_SURVEY_EXPIRED
 from utils.logger import setup_logger
 from utils.cancellation import CancelledByUser, is_cancelled, request_cancellation
@@ -190,6 +192,10 @@ from utils.tiktok_instagram_utils import (
 from utils.rutube_vk_utils import (
     VkLiveActiveError,
     vk_download_timeout,
+    normalize_x_url,
+    get_x_info,
+    download_x_video,
+    download_x_audio,
     is_valid_rutube_url,
     is_valid_vk_url,
     get_rutube_info,
@@ -387,8 +393,7 @@ async def _notify_admins_crash(
             logger.debug("Не удалось отправить краш-репорт админу %s", admin_id)
 
 
-# Глобальный executor для тяжёлых задач
-executor = ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS)
+download_queue = DownloadQueue(DOWNLOAD_WORKERS, DOWNLOAD_QUEUE_SIZE)
 _worker_lock = threading.Lock()
 _active_workers: dict[str, set[Future]] = {}
 _active_deliveries: dict[str, int] = {}
@@ -403,6 +408,16 @@ def active_download_sessions() -> set[str]:
             for session in set(_active_workers) | set(_active_deliveries)
             if _active_workers.get(session) or _active_deliveries.get(session)
         }
+
+
+def _cancel_download(session_id: str) -> None:
+    """Прерывает работающий загрузчик и снимает ожидающие операции сессии."""
+    request_cancellation(session_id)
+    with _worker_lock:
+        workers = tuple(_active_workers.get(session_id, ()))
+    # cancel синхронно вызывает _worker_finished, которому нужен тот же замок.
+    for future in workers:
+        future.cancel()
 
 
 def _cleanup_session_when_idle(session_id: str, *, forget_report: bool = False) -> None:
@@ -519,38 +534,34 @@ async def run_blocking(
         session_id: Сессия задачи. Без неё остановить работу нечем.
         timeout: Лимит отдельной операции; по умолчанию общий лимит.
     """
+    if session_id and is_cancelled(session_id):
+        raise CancelledByUser
     loop = asyncio.get_running_loop()
     effective_timeout = BLOCKING_TASK_TIMEOUT if timeout is None else timeout
-    try:
-        from utils import work_budget
+    from utils import work_budget
 
-        future = executor.submit(work_budget.execute, func, args, time.monotonic() + effective_timeout, session_id)
-        if session_id:
-            with _worker_lock:
-                _active_workers.setdefault(session_id, set()).add(future)
-            future.add_done_callback(
-                lambda done: _worker_finished(session_id, done)
-            )
-        wrapped = asyncio.wrap_future(future, loop=loop)
-        wrapped.add_done_callback(lambda done: None if done.cancelled() else done.exception())
-        return await asyncio.wait_for(
-            asyncio.shield(wrapped),
-            effective_timeout,
-        )
+    future = download_queue.submit(
+        work_budget.execute, func, args, time.monotonic() + effective_timeout, session_id
+    )
+    if session_id:
+        with _worker_lock:
+            _active_workers.setdefault(session_id, set()).add(future)
+        future.add_done_callback(lambda done: _worker_finished(session_id, done))
+    try:
+        return await asyncio.wait_for(asyncio.wrap_future(future, loop=loop), effective_timeout)
     except asyncio.CancelledError:
+        if future.cancelled() and session_id and is_cancelled(session_id):
+            raise CancelledByUser from None
         if session_id:
-            request_cancellation(session_id)
+            _cancel_download(session_id)
         raise
     except asyncio.TimeoutError as exc:
         logger.error(
             "%s превысил таймаут %sс", description, effective_timeout, exc_info=True
         )
         if session_id:
-            request_cancellation(session_id)
-            logger.info(
-                "Запрошена отмена сессии %s: задача осталась в пуле после таймаута",
-                session_id,
-            )
+            _cancel_download(session_id)
+            logger.info("Запрошена отмена сессии %s после таймаута", session_id)
         raise exc
 
 
@@ -811,13 +822,13 @@ def _build_main_menu(
             text = f"*{title}*\nАвтор: {uploader}\nДлительность: {duration}{description_status_line()}"
         return text, InlineKeyboardMarkup(keyboard)
 
-    if platform == "rutube":
+    if platform in {"rutube", "x"}:
         keyboard = [
             [
                 InlineKeyboardButton(
                     BTN_DOWNLOAD_VIDEO,
                     callback_data=_make_callback_data(
-                        session_token, "main", "rutube_download"
+                        session_token, "main", f"{platform}_download"
                     ),
                 )
             ],
@@ -825,7 +836,7 @@ def _build_main_menu(
                 InlineKeyboardButton(
                     BTN_AUDIO_ONLY,
                     callback_data=_make_callback_data(
-                        session_token, "main", "rutube_audio"
+                        session_token, "main", f"{platform}_audio"
                     ),
                 )
             ],
@@ -1131,6 +1142,7 @@ _MAIN_DOWNLOAD_ACTIONS = {
     "tiktok": {"tiktok_download", "tiktok_download_desc", "tiktok_audio"},
     "instagram": {"instagram_download", "instagram_download_desc", "instagram_audio"},
     "rutube": {"rutube_download", "rutube_audio"},
+    "x": {"x_download", "x_audio"},
     "vk": {"vk_download", "vk_audio"},
 }
 _YOUTUBE_MENU_ACTIONS = {"more", "video_menu", "audio_menu", "subtitles"}
@@ -2475,7 +2487,7 @@ def _finish_processing(
         разбор ссылки, и показывать меню поверх этого нельзя.
     """
     session = _get_session(context, session_token)
-    if session is None:
+    if session is None or is_cancelled(session["session_id"]):
         return False
     session["video_info"] = video_info
     session["formats"] = formats
@@ -2605,6 +2617,14 @@ async def download_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 async def process_url(
     update: Update, context: ContextTypes.DEFAULT_TYPE, url: str | None = None
 ) -> None:
+    """Отмена во время разбора ссылки уже обработана кнопкой в другой задаче."""
+    with contextlib.suppress(CancelledByUser):
+        await _process_url(update, context, url)
+
+
+async def _process_url(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, url: str | None = None
+) -> None:
     """
     Обрабатывает полученный URL от пользователя.
 
@@ -2651,28 +2671,31 @@ async def process_url(
     logger.info(f"Обработка URL '{url}' от пользователя {user_id}")
     await _track_tg_user(update)
 
-    # Определяем платформу для аналитики
-    _analytics_platform = None
+    # Определяем платформу для аналитики и выбора загрузчика.
+    platform = None
     if is_valid_youtube_url(url):
-        _analytics_platform = "youtube"
+        platform = "youtube"
     elif is_valid_tiktok_url(url):
-        _analytics_platform = "tiktok"
+        platform = "tiktok"
     elif is_valid_instagram_url(url):
-        _analytics_platform = "instagram"
+        platform = "instagram"
     elif is_valid_rutube_url(url):
-        _analytics_platform = "rutube"
+        platform = "rutube"
     elif is_valid_vk_url(url):
-        _analytics_platform = "vk"
-    if _analytics_platform:
+        platform = "vk"
+    elif x_url := normalize_x_url(url.strip().replace(r"\:", ":", 1)):
+        platform = "x"
+        url = x_url
+    if platform:
         try:
             await run_db(
-                track_event, user_id, "download", platform=_analytics_platform, url=url
+                track_event, user_id, "download", platform=platform, url=url
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning("Аналитика запроса недоступна: %s", exc)
 
     # Проверка YouTube
-    if is_valid_youtube_url(url):
+    if platform == "youtube":
         processing_message, session_token, session_id = await _begin_processing(
             update, context, url, "youtube"
         )
@@ -2760,13 +2783,13 @@ async def process_url(
                 _cleanup_session_when_idle(session_id)
         return
     # Проверка TikTok
-    if is_valid_tiktok_url(url):
+    if platform == "tiktok":
         processing_message, session_token, session_id = await _begin_processing(
             update, context, url, "tiktok"
         )
         try:
             video_info = await run_blocking(
-                get_tiktok_info, url, description="get_tiktok_info"
+                get_tiktok_info, url, description="get_tiktok_info", session_id=session_id
             )
             from utils.tiktok_instagram_utils import get_available_formats_tiktok
 
@@ -2813,13 +2836,13 @@ async def process_url(
         )
         return
     # Проверка Instagram
-    if is_valid_instagram_url(url):
+    if platform == "instagram":
         processing_message, session_token, session_id = await _begin_processing(
             update, context, url, "instagram"
         )
         try:
             video_info = await run_blocking(
-                get_instagram_info, url, description="get_instagram_info"
+                get_instagram_info, url, description="get_instagram_info", session_id=session_id
             )
             if not _finish_processing(context, session_token, video_info, {}):
                 return
@@ -2848,29 +2871,30 @@ async def process_url(
             if session_id:
                 _cleanup_session_when_idle(session_id)
         return
-    # Проверка Rutube
-    if is_valid_rutube_url(url):
+    # Rutube и X предлагают по одному варианту видео и аудио.
+    if platform in {"rutube", "x"}:
+        get_info = get_x_info if platform == "x" else get_rutube_info
         processing_message, session_token, session_id = await _begin_processing(
-            update, context, url, "rutube"
+            update, context, url, platform
         )
         try:
             video_info = await run_blocking(
-                functools.partial(get_rutube_info, url, session_id=session_id),
-                description="get_rutube_info", session_id=session_id,
+                functools.partial(get_info, url, session_id=session_id),
+                description=f"get_{platform}_info", session_id=session_id,
             )
-            formats = get_available_formats_rutube(video_info)
+            formats = get_available_formats_rutube(video_info) if platform == "rutube" else {}
             if not _finish_processing(context, session_token, video_info, formats):
                 return
-            text, reply_markup = _build_main_menu("rutube", video_info, session_token)
+            text, reply_markup = _build_main_menu(platform, video_info, session_token)
             await processing_message.edit_text(
                 text, reply_markup=reply_markup, parse_mode="Markdown"
             )
         except Exception as e:
             error_code = _make_error_code(
-                "rutube", _classify_internal_error_category("rutube", e)
+                platform, _classify_internal_error_category(platform, e)
             )
             _schedule_platform_failure_log(
-                platform="rutube",
+                platform=platform,
                 stage="process_url",
                 url=url,
                 error_code=error_code,
@@ -2878,14 +2902,14 @@ async def process_url(
                 session_id=session_id,
             )
             await processing_message.edit_text(
-                _build_public_error_message("rutube", error_code, e),
+                _build_public_error_message(platform, error_code, e),
                 reply_markup=feedback_markup(context, error_code, url),
             )
             if session_id:
                 _cleanup_session_when_idle(session_id)
         return
     # Проверка VK
-    if is_valid_vk_url(url):
+    if platform == "vk":
         processing_message, session_token, session_id = await _begin_processing(
             update, context, url, "vk"
         )
@@ -3315,8 +3339,8 @@ async def _handle_main_callback(
                 await _cleanup_user_session(user_id, context, session_token)
             return
 
-        case "rutube_download":
-            cache_key = _cache_format_id_for_main_action("rutube", "rutube_download")
+        case "rutube_download" | "x_download":
+            cache_key = _cache_format_id_for_main_action(platform, action)
             if cache_key:
                 cached = await _cache_get(url, format_id=cache_key)
                 if cached:
@@ -3326,7 +3350,7 @@ async def _handle_main_callback(
                             session_data,
                         )
                         logger.info(
-                            "Rutube видео доставлено из кэша (key=%s)", cache_key
+                            "%s видео доставлено из кеша (key=%s)", platform, cache_key
                         )
                         await _record_delivery(query.from_user.id, session_data)
                         await query.edit_message_text(FILE_SENT)
@@ -3343,62 +3367,11 @@ async def _handle_main_callback(
             )
             try:
                 file_path = await run_blocking(
-                    download_rutube_video,
+                    functools.partial(download_x_video, video_info=session_data["video_info"])
+                    if platform == "x" else download_rutube_video,
                     url,
                     session_id,
-                    description="download_rutube_video",
-                    session_id=session_id,
-                )
-                if not file_path:
-                    await query.edit_message_text(ERROR_MESSAGE)
-                    await _cleanup_user_session(user_id, context, session_token)
-                    return
-                await send_file(
-                    query,
-                    file_path,
-                    session_token,
-                    session_data,
-                    context,
-                    cache_format_id=_cache_format_id_for_main_action(
-                        "rutube", "rutube_download"
-                    ),
-                )
-            except Exception as e:
-                error_code = _make_error_code(
-                    "rutube", _classify_internal_error_category("rutube", e)
-                )
-                _schedule_platform_failure_log(
-                    platform="rutube",
-                    stage="download_video",
-                    url=url,
-                    error_code=error_code,
-                    exc=e,
-                    session_id=session_id,
-                )
-                await query.edit_message_text(
-                    _build_public_error_message("rutube", error_code, e),
-                    reply_markup=feedback_markup(context, error_code, url),
-                )
-                await _cleanup_user_session(user_id, context, session_token)
-            return
-
-        case "rutube_audio":
-            cache_key = _cache_format_id_for_main_action("rutube", "rutube_audio")
-            if cache_key and await _deliver_cached_audio(query, url, cache_key):
-                await _record_delivery(query.from_user.id, session_data)
-                await query.edit_message_text(FILE_SENT)
-                await _cleanup_user_session(user_id, context, session_token)
-                return
-
-            await safe_edit_message_text(
-                query, DOWNLOADING_AUDIO_MESSAGE, reply_markup=cancel_markup
-            )
-            try:
-                file_path = await run_blocking(
-                    download_rutube_audio,
-                    url,
-                    session_id,
-                    description="download_rutube_audio",
+                    description=f"download_{platform}_video",
                     session_id=session_id,
                 )
                 if not file_path:
@@ -3415,10 +3388,61 @@ async def _handle_main_callback(
                 )
             except Exception as e:
                 error_code = _make_error_code(
-                    "rutube", _classify_internal_error_category("rutube", e)
+                    platform, _classify_internal_error_category(platform, e)
                 )
                 _schedule_platform_failure_log(
-                    platform="rutube",
+                    platform=platform,
+                    stage="download_video",
+                    url=url,
+                    error_code=error_code,
+                    exc=e,
+                    session_id=session_id,
+                )
+                await query.edit_message_text(
+                    _build_public_error_message(platform, error_code, e),
+                    reply_markup=feedback_markup(context, error_code, url),
+                )
+                await _cleanup_user_session(user_id, context, session_token)
+            return
+
+        case "rutube_audio" | "x_audio":
+            cache_key = _cache_format_id_for_main_action(platform, action)
+            if cache_key and await _deliver_cached_audio(query, url, cache_key):
+                await _record_delivery(query.from_user.id, session_data)
+                await query.edit_message_text(FILE_SENT)
+                await _cleanup_user_session(user_id, context, session_token)
+                return
+
+            await safe_edit_message_text(
+                query, DOWNLOADING_AUDIO_MESSAGE, reply_markup=cancel_markup
+            )
+            try:
+                file_path = await run_blocking(
+                    functools.partial(download_x_audio, video_info=session_data["video_info"])
+                    if platform == "x" else download_rutube_audio,
+                    url,
+                    session_id,
+                    description=f"download_{platform}_audio",
+                    session_id=session_id,
+                )
+                if not file_path:
+                    await query.edit_message_text(ERROR_MESSAGE)
+                    await _cleanup_user_session(user_id, context, session_token)
+                    return
+                await send_file(
+                    query,
+                    file_path,
+                    session_token,
+                    session_data,
+                    context,
+                    cache_format_id=cache_key,
+                )
+            except Exception as e:
+                error_code = _make_error_code(
+                    platform, _classify_internal_error_category(platform, e)
+                )
+                _schedule_platform_failure_log(
+                    platform=platform,
                     stage="download_audio",
                     url=url,
                     error_code=error_code,
@@ -3426,7 +3450,7 @@ async def _handle_main_callback(
                     session_id=session_id,
                 )
                 await query.edit_message_text(
-                    _build_public_error_message("rutube", error_code, e),
+                    _build_public_error_message(platform, error_code, e),
                     reply_markup=feedback_markup(context, error_code, url),
                 )
                 await _cleanup_user_session(user_id, context, session_token)
@@ -3810,15 +3834,18 @@ async def _handle_main_callback(
         case "cancel":
             # Отмена обязана останавливать саму работу, а не прятать результат:
             # признак читает progress hook yt-dlp и прерывает загрузку.
-            request_cancellation(session_id)
+            _cancel_download(session_id)
+            await answer_callback(query)
             if session_data.get("_delivery_request_in_flight"):
                 cancel_text = CANCEL_IN_FLIGHT_MESSAGE
             elif session_data.get("_delivery_progress", 0):
                 cancel_text = PARTIAL_CANCELLED
             else:
                 cancel_text = CANCELLED_MESSAGE
-            await safe_edit_message_text(query, cancel_text)
-            await _cleanup_user_session(user_id, context, session_token)
+            try:
+                await safe_edit_message_text(query, cancel_text)
+            finally:
+                await _cleanup_user_session(user_id, context, session_token)
             return
 
         case "back":
@@ -4130,13 +4157,19 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await answer_callback(query, text=SPAM_WARNING, show_alert=False)
         return
 
-    await answer_callback(query)
+    event = CallbackEvent.parse(query.data)
+    # Для действующей сессии сначала останавливаем работу, даже если Telegram
+    # задерживает подтверждение нажатия. Остальные кнопки подтверждаем сразу.
+    if not (
+        event and event.scope == "main" and event.action == "cancel"
+        and event.session_token and _get_session(context, event.session_token)
+    ):
+        await answer_callback(query)
 
     logger.info(f"Получен колбэк от пользователя {user_id}: {query.data}")
 
     active_session: dict | None = None
     try:
-        event = CallbackEvent.parse(query.data)
         if event and event.scope in {"main", "format"} and event.session_token:
             session_token = event.session_token
             active_session = _get_session(context, session_token)

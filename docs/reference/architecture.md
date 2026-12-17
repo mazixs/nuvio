@@ -2,7 +2,7 @@
 
 ## Overview
 
-Nuvio is an asynchronous Telegram bot for downloading video, photo posts, and audio from YouTube, TikTok, Instagram, Rutube, and VK Video. It uses python-telegram-bot for the bot and a separate FastAPI process for the analytics WebUI.
+Nuvio is an asynchronous Telegram bot for downloading video, photo posts, and audio from YouTube, TikTok, Instagram, Rutube, VK Video, and X. It uses python-telegram-bot for the bot and a separate FastAPI process for the analytics WebUI.
 
 ## Entry point: `main.py`
 
@@ -53,7 +53,7 @@ The bot limits repeated requests: four requests in five seconds trigger a ten-se
 
 - `utils/youtube_utils.py` uses yt-dlp for YouTube and Shorts, with format selection, cookies when needed, and bounded retry and fallback behavior.
 - `utils/tiktok_instagram_utils.py` handles TikTok and Instagram media, including photo posts and carousels. Platform-specific fast paths and yt-dlp fallbacks live in adjacent modules.
-- `utils/rutube_vk_utils.py` handles Rutube and VK Video, including archive URL normalization and size-aware format selection.
+- `utils/rutube_vk_utils.py` handles Rutube, VK Video, and X. It normalizes VK archive links, selects VK formats by size, and selects a single video from each X post.
 
 ### Media processing
 
@@ -130,7 +130,7 @@ The separate `api/` process serves downloads by link to external clients. Keys l
 
 ## Design patterns
 
-- **Async and worker threads:** yt-dlp and FFmpeg run in `ThreadPoolExecutor`, leaving the event loop responsive. `DOWNLOAD_WORKERS` defaults to 8.
+- **Async and worker threads:** yt-dlp and FFmpeg run in `ThreadPoolExecutor`, leaving the event loop responsive. `DOWNLOAD_WORKERS` defaults to 8. After access checks, Telegram schedules link and button handlers as application tasks. A separate FIFO in `utils/download_queue.py` holds up to `DOWNLOAD_QUEUE_SIZE` waiting operations (128 by default), including metadata lookup and conversion. Cancellation bypasses the FIFO, removes pending work immediately and signals running workers. Cleanup waits for the worker and delivery to finish.
 - **Typed callback sessions:** Inline actions carry session tokens so choices and cancellation apply to the correct request.
 - **Structured errors:** Public messages use centralized text in `messages.py`; detailed exceptions remain in administrative logs and can carry context through `Exception.add_note()`.
 - **SQLite WAL and explicit transactions:** Read and write helpers support concurrent bot and WebUI access.

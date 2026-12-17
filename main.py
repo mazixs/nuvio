@@ -74,9 +74,7 @@ logger = setup_logger(__name__, level=LOG_LEVEL)
 # скачивание и обрабатывалось, когда файл уже отправлен, а вторая ссылка не
 # читалась вовсе.
 #
-# Значение заведомо выше DOWNLOAD_WORKERS: скачивания занимают слоты надолго, и
-# на навигацию по меню с отменой должно оставаться место, иначе ограничение
-# вернёт ту же поломку под нагрузкой.
+# Долгие операции не должны занимать эти слоты даже в ожидании воркера.
 UPDATE_CONCURRENCY = 32
 
 # Задержка первой канареечной проверки после старта.
@@ -301,7 +299,9 @@ def _build_application() -> Application:
 
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("help", help_command))
-    application.add_handler(CommandHandler("download", download_command))
+    # block=False запускает хендлер через Application.create_task после
+    # проверок доступа. Ожидание файла не занимает слот приема обновлений.
+    application.add_handler(CommandHandler("download", download_command, block=False))
     application.add_handler(CommandHandler("admin", admin_command))
 
     application.add_handler(CommandHandler("cache_stats", stats_command))
@@ -315,9 +315,9 @@ def _build_application() -> Application:
         CallbackQueryHandler(handle_admin_callback, pattern=r"^admin\|")
     )
     application.add_handler(
-        MessageHandler(filters.TEXT & ~filters.COMMAND, process_url)
+        MessageHandler(filters.TEXT & ~filters.COMMAND, process_url, block=False)
     )
-    application.add_handler(CallbackQueryHandler(button_callback))
+    application.add_handler(CallbackQueryHandler(button_callback, block=False))
 
     if application.job_queue:
         application.job_queue.run_repeating(
@@ -450,7 +450,9 @@ def main() -> None:
         logger.error(f"Неожиданная ошибка: {exc}", exc_info=True)
     finally:
         from utils.db_worker import shutdown_db_worker
+        from utils.telegram_utils import download_queue
 
+        download_queue.shutdown()
         shutdown_db_worker()
         logger.info("Завершение процесса бота")
 

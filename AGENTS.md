@@ -4,18 +4,18 @@ Guidance for AI agents working in the Nuvio repository. Documentation is written
 
 ## Project overview
 
-Nuvio is an asynchronous Telegram bot that downloads video, photo posts, and audio from YouTube, TikTok, Instagram, Rutube, and VK Video. It caches Telegram `file_id` values for fast repeat delivery, records user analytics in a WebUI, and updates yt-dlp through pinned dependencies and new images.
+Nuvio is an asynchronous Telegram bot that downloads video, photo posts, and audio from YouTube, TikTok, Instagram, Rutube, VK Video, and X. It caches Telegram `file_id` values for fast repeat delivery, records user analytics in a WebUI, and updates yt-dlp through pinned dependencies and new images.
 
-Features include YouTube videos and Shorts; TikTok and Instagram videos, reels, photos, and carousels; Rutube and VK Video; MP3 192k extraction with FFmpeg; a SQLite `file_id` cache; files up to 2 GB through the local Telegram Bot API; temporary-media cleanup; spam protection; administrator cache commands; CSI survey scheduling in the WebUI; and pinned yt-dlp releases.
+Features include YouTube videos and Shorts; TikTok and Instagram videos, reels, photos, and carousels; Rutube, VK Video, and X; MP3 192k extraction with FFmpeg; a SQLite `file_id` cache; files up to 2 GB through the local Telegram Bot API; temporary-media cleanup; spam protection; administrator cache commands; CSI survey scheduling in the WebUI; and pinned yt-dlp releases.
 
 ## Technology
 
 - Python 3.14+ and asynchronous `python-telegram-bot` 22.8.
-- yt-dlp `2026.11.22.232654.dev0` nightly, pinned in `requirements.in`.
-- FastAPI 0.141.1, Uvicorn, and Jinja2 for the WebUI.
+- yt-dlp `2026.12.14.235905.dev0` nightly, pinned in `requirements.in`.
+- FastAPI 0.168.2, Uvicorn, and Jinja2 for the WebUI.
 - SQLite in WAL mode: `telegram_cache.db` for file IDs and `analytics.db` for analytics.
 - System FFmpeg; Docker Compose with a local Telegram Bot API.
-- Ruff and pytest 9.1.1.
+- Ruff 0.17.8 and pytest 9.2.0.
 
 ## Repository map
 
@@ -94,7 +94,7 @@ Public documentation may identify the repository owner as `mazixs` and use `mazi
 ### Error handling
 
 - Error IDs follow `PREFIX-CATEGORY-RANDOM`, for example `YT-ACCESS-A1B2C3`.
-- Prefixes are `YT`, `TT`, `IG`, `RU`, `VK`, `TG`, `FILE`, and `BOT`.
+- Prefixes are `YT`, `TT`, `IG`, `RU`, `VK`, `X`, `TG`, `FILE`, and `BOT`.
 - Categories and their eight-character abbreviations are listed in `docs/reference/error-codes.md`. If the cause is unconfirmed, use `UNEXPECT` and include the exception type in the log. Do not create new `UNKNOWN` codes.
 - Users see a safe, platform-specific explanation and the error ID. Cookie state, internal addresses, container details, and tracebacks belong only in administrator logs and reports.
 - Use `Exception.add_note()` to attach diagnostic context.
@@ -103,7 +103,7 @@ Public documentation may identify the repository owner as `mazixs` and use `mazi
 
 The bot uses `python-telegram-bot` asynchronously. yt-dlp and FFmpeg run in a `ThreadPoolExecutor`. `DOWNLOAD_WORKERS` defaults to 8 and `BLOCKING_TASK_TIMEOUT` to 600 seconds.
 
-`UPDATE_CONCURRENCY = 32` in `main.py` exceeds the worker count so cancellation callbacks and a second URL can be handled during a download. Do not keep the update fetcher occupied with long blocking work. Use `run_blocking(..., session_id=...)` for long tasks and `context.application.create_task` for background tasks.
+`UPDATE_CONCURRENCY = 32` in `main.py` limits update dispatch. Keep link, download command, and button handlers non-blocking so cancellation stays available when the download queue fills. Do not keep the update fetcher occupied with long blocking work. Use `run_blocking(..., session_id=...)` for long tasks and `context.application.create_task` for background tasks.
 
 ### Logging, databases, and configuration
 
@@ -133,7 +133,7 @@ Parse settings in `config.py`. Prefer secrets in `.secrets/`; `resolve_secret_pa
 1. Blocking yt-dlp and FFmpeg work stays outside the event loop.
 2. Callback buttons use session tokens of the form `s|{token}|{scope}|{action}`, with at most five active sessions per user.
 3. Save the Telegram `file_id` after first delivery; subsequent equivalent requests can use the cached ID.
-4. Retry network timeouts with exponential backoff and full jitter. Use the `python -m yt_dlp` CLI fallback when the embedded API fails. A server connectivity failure (DNS resolution, unreachable network or host, refused connection) gets only yt-dlp's own retries. On YouTube that means no backoff, cookie, or CLI attempt; Rutube and VK skip backoff in `execute_with_backoff`; TikTok and Instagram change only the error category.
+4. Retry network timeouts with exponential backoff and full jitter. Use the `python -m yt_dlp` CLI fallback when the embedded API fails. A server connectivity failure (DNS resolution, unreachable network or host, refused connection) gets only yt-dlp's own retries. On YouTube that means no backoff, cookie, or CLI attempt; Rutube, VK, and X skip backoff in `execute_with_backoff`; TikTok and Instagram change only the error category.
 5. YouTube attempts start **without cookies**, then try cookies. Authentication removes `visionos`, the only default YouTube client that needs neither the JavaScript player nor a PO token; client defaults change between yt-dlp nightlies (see the YouTube runbook, step 4). Instagram follows the same order; TikTok tries cookies first.
 6. TikTok `/photo/` links and Instagram carousels produce image sets, with separate audio when available.
 7. Pin yt-dlp in `requirements.in` and the image. `scripts/update_ytdlp.py` and a new image release perform updates.
@@ -161,6 +161,7 @@ Parse settings in `config.py`. Prefer secrets in `.secrets/`; `resolve_secret_pa
 | `API_STORAGE_LIMIT_MB` | No | `10000` | Disk space for finished HTTP API files of all keys |
 | `LOG_LEVEL` | No | `INFO` | Log level |
 | `DOWNLOAD_WORKERS` | No | `8` | Blocking worker threads |
+| `DOWNLOAD_QUEUE_SIZE` | No | `128` | Pending Telegram operations, excluding active workers |
 | `BLOCKING_TASK_TIMEOUT` | No | `600` | Blocking task timeout in seconds |
 | `TIKTOK_FAST_PATH` | No | `true` | Direct H.264 TikTok URL instead of yt-dlp, generally 576x1024 |
 | `INSTAGRAM_FAST_PATH` | No | `true` | Direct Instagram GraphQL URL instead of yt-dlp |

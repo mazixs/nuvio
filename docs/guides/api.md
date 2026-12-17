@@ -1,6 +1,6 @@
 # HTTP API
 
-The HTTP API lets external clients download video or audio by link from the same platforms as the bot: YouTube, TikTok, Instagram, Rutube, and VK Video. An administrator issues API keys in the WebUI; clients use a key to start a download, poll its status, and fetch the finished file.
+The HTTP API lets external clients download video or audio by link from the same platforms as the bot: YouTube, TikTok, Instagram, Rutube, VK Video, and X. An administrator issues API keys in the WebUI; clients use a key to start a download, poll its status, and fetch the finished file.
 
 The API runs as its own process (`python -m api`), separate from the bot and the WebUI. You can keep the WebUI private and publish only the API.
 
@@ -111,7 +111,9 @@ curl -C - -o clip.mp4 "$NUVIO_API/api/v1/downloads/$JOB_ID/file" -H "Authorizati
 
 Format choices match the bot's video and audio buttons. YouTube video is the best quality that fits the size limit, with a Russian audio track preferred when available. YouTube audio is the original M4A track when one exists, otherwise a conversion to M4A. TikTok and Instagram use the same fast paths as the bot. VK uses the format the bot would send. Check `file.name` and `file.content_type` for the actual container.
 
-Only a single video or audio track can be downloaded. The link must point to one publication: a YouTube video or Short, a TikTok video, an Instagram post or reel, a Rutube video, or a VK video, clip, or wall post. Channels, profiles, playlists, and search pages are rejected with `unsupported_url` before any download starts; a short TikTok link is expanded first and rejected the same way if it leads to a profile. Photo posts, carousels, Instagram Stories, and active VK live streams fail with `unsupported_media`.
+Only a single video or audio track can be downloaded. The link must point to one publication: a YouTube video or Short, a TikTok video, an Instagram post or reel, a Rutube video, a VK video, clip, or wall post, or a public X post. Channels, profiles, playlists, and search pages are rejected with `unsupported_url` before any download starts; a short TikTok link is expanded first and rejected the same way if it leads to a profile. Photo posts, carousels, Instagram Stories, and active VK live streams fail with `unsupported_media`.
+
+For X (`platform` is `x`), use `https://x.com/example/status/123456789` for the first video or append `/video/2` for the second attachment. The index counts photos as well as videos. Selecting a photo or a missing attachment returns `unsupported_media`. Links on `twitter.com` work the same way.
 
 ## Errors
 

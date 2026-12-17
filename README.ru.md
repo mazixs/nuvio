@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">English</a> · Русский</p>
 
 <p align="center">
-  Telegram-бот для скачивания видео, фото-постов и аудио с YouTube, TikTok, Instagram, Rutube и VK Video<br>
+  Telegram-бот для скачивания видео, фото-постов и аудио с YouTube, TikTok, Instagram, Rutube, VK Video и X<br>
   с поддержкой кэширования, аналитики и автоматического обновления yt-dlp.
 </p>
 
@@ -15,7 +15,7 @@
 
 ## Возможности
 
-- YouTube (видео + Shorts), TikTok, Instagram (посты, reels, фото-посты, карусели), Rutube, VK Video
+- YouTube (видео + Shorts), TikTok, Instagram (посты, reels, фото-посты, карусели), Rutube, VK Video, X
 - Для YouTube бот предпочитает русскую звуковую дорожку, если она доступна и помещается в лимит Telegram; иначе использует оригинальную или доступную. В меню аудио показан язык каждой дорожки
 - TikTok и Instagram фото-посты: каждая картинка отправляется отдельным сообщением, звук - отдельно, если он есть
 - Извлечение аудио (MP3 192k через FFmpeg для видео и отдельная звуковая дорожка для фото-постов)
@@ -33,11 +33,12 @@
 - Готовность к headless/systemd-развертыванию (`init_env.sh` в качестве `ExecStartPre`)
 - Поддержка Docker
 
-### Rutube и VK Video
+### X, Rutube и VK Video
 
+- **X (Twitter)** - отправьте ссылку на публичный пост с `x.com` или `twitter.com`, чтобы скачать первое видео. Для выбора конкретного вложения укажите его номер, например `https://x.com/example/status/123456789/video/2`
 - **Rutube** - поддерживаются обычные видео, Shorts, embed и плейлисты. Скачивание выполняется через yt-dlp напрямую, без необходимости в cookies
 - **VK Video** - поддерживаются видео, клипы, посты со стены и завершенные трансляции по ссылкам `vk.ru/live-...`. Для прямых MP4 бот заранее проверяет размер и выбирает наибольшее качество в пределах лимита Telegram. Например, для длинного архива может быть доступно 480p вместо слишком большого 1080p. Активные эфиры не отправляются как файл. Cookies не требуются для публичных видео
-- Для обеих платформ доступны две кнопки: "Скачать видео" и "Только аудио (MP3)". Аудио извлекается через FFmpeg в формате MP3 192k
+- Для всех трех платформ доступны кнопки "Скачать видео" и "Только аудио (MP3)". Аудио извлекается через FFmpeg в формате MP3 192k
 
 ### Фото-посты и карусели
 
@@ -151,6 +152,7 @@ git push origin v1.0.0
 | `API_STORAGE_LIMIT_MB` | нет | `10000` | Место под готовые файлы HTTP API всех ключей вместе |
 | `LOG_LEVEL` | нет | `INFO` | Уровень логирования |
 | `DOWNLOAD_WORKERS` | нет | `8` | Количество потоков в ThreadPoolExecutor |
+| `DOWNLOAD_QUEUE_SIZE` | нет | `128` | Число ожидающих операций Telegram без учета работающих. Отмена проходит вне очереди. |
 | `BLOCKING_TASK_TIMEOUT` | нет | `600` | Таймаут блокирующих задач (секунды) |
 | `TIKTOK_FAST_PATH` | нет | `true` | Быстрый путь TikTok: прямая H.264-ссылка вместо yt-dlp (576×1024, без перекодирования). Флаг входит в рецепт кеша, поэтому его смена выбирает другой результат - см. ниже |
 | `INSTAGRAM_FAST_PATH` | нет | `true` | Быстрый путь Instagram: прямая ссылка из GraphQL вместо yt-dlp (~1.9 с против 7.5 с, качество то же - H.264 + AAC) |
@@ -298,7 +300,7 @@ nuvio/
 | `telegram_utils.py` | Хэндлеры бота: команды, callback-кнопки, обработка URL, отправка файлов |
 | `youtube_utils.py` | Загрузка YouTube/Shorts через yt-dlp с cookie-поддержкой и smart retry |
 | `tiktok_instagram_utils.py` | TikTok и Instagram: видео, фото-посты, карусели, запасные пути для картинок и отдельного звука |
-| `rutube_vk_utils.py` | Rutube и VK Video: видео и аудио через yt-dlp |
+| `rutube_vk_utils.py` | Rutube, VK Video и X - видео и аудио через yt-dlp |
 | `media_processor.py` | FFmpeg: извлечение аудио, конвертация WebM в MP4, мерж аудио/видео |
 | `video_cache.py` | SQLite-кеш file_id и полных альбомов (WAL, очистка по настройке WebUI) |
 | `analytics_db.py` | SQLite-аналитика: таблицы `users`, `events`, `csi_responses`, `settings` (WAL mode) |
@@ -348,7 +350,7 @@ uv pip compile --python-version 3.14 --generate-hashes --output-file requirement
 Для yt-dlp используйте одну команду с точной версией:
 
 ```bash
-python scripts/update_ytdlp.py 2026.11.22.232654.dev0
+python scripts/update_ytdlp.py 2026.12.14.235905.dev0
 ```
 
 Она обновляет pin и оба lock-файла, затем проверяет код. Еженедельная задача

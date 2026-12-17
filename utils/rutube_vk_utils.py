@@ -1,10 +1,13 @@
 """
-Модуль для работы с Rutube и VK Video с использованием yt-dlp.
+Модуль для работы с Rutube, VK Video и X с использованием yt-dlp.
 """
 
 import re
+from collections.abc import Callable
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import yt_dlp
@@ -12,7 +15,7 @@ from config import BLOCKING_TASK_TIMEOUT, MAX_FILE_SIZE, MAX_VIDEO_DURATION
 from utils import work_budget
 from utils.download_report import record_delivered_format
 from utils.logger import setup_logger
-from utils.media_errors import DurationLimitError
+from utils.media_errors import DurationLimitError, XVideoUnavailableError
 from utils.media_processor import ensure_ios_compatible_video
 from utils.temp_file_manager import get_temp_file_path
 from utils.ytdlp_common import (
@@ -25,6 +28,17 @@ from utils.ytdlp_common import (
 )
 
 logger = setup_logger(__name__)
+
+X_HOSTS = frozenset(
+    prefix + domain
+    for domain in ("x.com", "twitter.com")
+    for prefix in ("", "www.", "mobile.", "m.")
+)
+X_POST_PATH = re.compile(
+    r"/(?:[a-z0-9_]{1,15}|i/web)/status/(?P<post>[0-9]{1,20})"
+    r"(?P<video>/video/[1-9][0-9]?)?",
+    re.IGNORECASE | re.ASCII,
+)
 
 RUTUBE_URL_PATTERN = (
     r"(?:https?:\/\/)?(?:www\.)?(?:rutube\.ru|ru\.tube|rutu\.be)"
@@ -66,6 +80,59 @@ def normalize_vk_url(url: str) -> str:
     return f"https://vk.com/video{match['id']}" if match else url
 
 
+def normalize_x_url(url: str) -> str | None:
+    """Ключ поста X не зависит от имени автора, домена и параметров репоста."""
+    try:
+        parts = urlsplit(url if "://" in url else f"https://{url}")
+    except ValueError:
+        return None
+    if parts.scheme not in {"https", "http"} or parts.netloc.lower() not in X_HOSTS:
+        return None
+    match = X_POST_PATH.fullmatch(parts.path.removesuffix("/"))
+    if not match:
+        return None
+    suffix = (match["video"] or "").lower()
+    return f"https://x.com/i/status/{match['post']}{suffix}"
+
+
+def _extract_x_video(ydl: yt_dlp.YoutubeDL, url: str) -> dict[str, Any]:
+    x_url = normalize_x_url(url)
+    if not x_url:
+        raise ValueError("Некорректная ссылка на пост X")
+
+    # С /video/N yt-dlp выбирает вложение сам (noplaylist). Без номера
+    # он может вернуть плейлист или ссылку из текста поста. Не переходим по ней.
+    try:
+        info = ydl.extract_info(x_url, download=False, process=False)
+    except yt_dlp.utils.DownloadError as exc:
+        if re.search(
+            r"no video could be found|media #\d+ is not a video|video #\d+ is unavailable",
+            str(exc), re.IGNORECASE,
+        ):
+            raise XVideoUnavailableError from exc
+        raise
+    if info.get("_type") == "playlist":
+        info = next((entry for entry in info["entries"] if entry.get("formats")), {})
+    if info.get("_type", "video") != "video" or not info.get("formats"):
+        raise XVideoUnavailableError
+    return info
+
+
+DownloadSource = Callable[[yt_dlp.YoutubeDL], dict[str, Any]]
+
+
+def _x_download_source(url: str, video_info: dict[str, Any] | None) -> DownloadSource:
+    """Первый запрос использует данные меню. При повторе обновляем ссылки CDN."""
+    def download(ydl: yt_dlp.YoutubeDL) -> dict[str, Any]:
+        nonlocal video_info
+        prepared, video_info = video_info, None
+        # yt-dlp меняет словарь при выборе форматов и записи файла.
+        info = deepcopy(prepared) if prepared else _extract_x_video(ydl, url)
+        return ydl.process_ie_result(info, download=True)
+
+    return download
+
+
 def _get_info(
     url: str, platform: str, *, enforce_duration: bool = True,
     session_id: str | None = None,
@@ -77,7 +144,10 @@ def _get_info(
     }
     apply_network_opts(ydl_opts, session_id)
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(url, download=False)
+        info = (
+            _extract_x_video(ydl, url) if platform == "X"
+            else ydl.extract_info(url, download=False)
+        )
         duration = info.get("duration")
         if enforce_duration and duration and duration > MAX_VIDEO_DURATION:
             logger.warning(f"Видео слишком длинное: {duration} секунд")
@@ -88,6 +158,10 @@ def _get_info(
 
 def get_rutube_info(url: str, session_id: str | None = None) -> dict[str, Any]:
     return _get_info(url, "Rutube", session_id=session_id)
+
+
+def get_x_info(url: str, session_id: str | None = None) -> dict[str, Any]:
+    return _get_info(url, "X", session_id=session_id)
 
 
 def get_vk_info(url: str, session_id: str | None = None) -> dict[str, Any]:
@@ -285,6 +359,7 @@ def _download_video(
     output_dir: Path | None = None,
     force_local: bool = False,
     format_selector: str = "bestvideo+bestaudio/best",
+    source: DownloadSource | None = None,
 ) -> Path | str:
     output_path_template = _resolve_output_template(session_id, output_dir)
 
@@ -313,7 +388,7 @@ def _download_video(
             f"Скачивание {url} через yt-dlp без cookies, формат: {format_selector}"
         )
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
+            info = source(ydl) if source else ydl.extract_info(url, download=True)
             downloaded_file = Path(ydl.prepare_filename(info))
             if not downloaded_file.exists():
                 raise Exception("Файл не был загружен.")
@@ -323,6 +398,17 @@ def _download_video(
             return finalize_downloaded_file(downloaded_file, force_local)
 
     return execute_with_backoff(f"Скачивание видео {url}", _download)
+
+
+def download_x_video(
+    url: str, session_id: str, output_dir: Path | None = None, force_local: bool = False,
+    *, video_info: dict[str, Any] | None = None,
+) -> Path | str:
+    return _download_video(
+        url, session_id, output_dir, force_local,
+        format_selector="best[ext=mp4][protocol=https]/bv+ba/best",
+        source=_x_download_source(url, video_info),
+    )
 
 
 def download_rutube_video(
@@ -365,6 +451,7 @@ def _download_audio(
     force_local: bool = False,
     preferred_codec: str = "mp3",
     format_selector: str = "bestaudio/best",
+    source: DownloadSource | None = None,
 ) -> Path | str:
     output_path_template = _resolve_output_template(session_id, output_dir)
 
@@ -391,7 +478,7 @@ def _download_audio(
             f"Скачивание аудио {url} через yt-dlp без cookies, формат: {format_selector}"
         )
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
+            info = source(ydl) if source else ydl.extract_info(url, download=True)
             base_filename = Path(ydl.prepare_filename(info))
             downloaded_file = base_filename.with_suffix(f".{preferred_codec}")
             if not downloaded_file.exists():
@@ -401,6 +488,15 @@ def _download_audio(
             return finalize_downloaded_file(downloaded_file, force_local)
 
     return execute_with_backoff(f"Скачивание аудио {url}", _download)
+
+
+def download_x_audio(
+    url: str, session_id: str, output_dir: Path | None = None, force_local: bool = False,
+    *, video_info: dict[str, Any] | None = None,
+) -> Path | str:
+    return _download_audio(
+        url, session_id, output_dir, force_local, source=_x_download_source(url, video_info),
+    )
 
 
 def download_rutube_audio(

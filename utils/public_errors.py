@@ -9,8 +9,10 @@ import httpx
 from telegram import error as telegram_error
 
 from config import MAX_VIDEO_DURATION
-from utils.media_errors import DurationLimitError
+from utils.download_queue import DownloadQueueFull
+from utils.media_errors import DurationLimitError, XVideoUnavailableError
 from messages import (
+    DOWNLOAD_QUEUE_FULL,
     USER_DURATION_LIMIT_WITH_CODE,
     USER_ERROR_WITH_CODE,
     USER_FILE_TOO_LARGE_WITH_CODE,
@@ -27,6 +29,7 @@ from messages import (
     USER_TELEGRAM_ERROR_WITH_CODE,
     USER_MEDIA_UNAVAILABLE_WITH_CODE,
     USER_BLOCKED_MESSAGE,
+    X_NO_VIDEO_WITH_CODE,
 )
 
 
@@ -71,6 +74,7 @@ _ERROR_CODE_PREFIXES = {
     "instagram": "IG",
     "rutube": "RU",
     "vk": "VK",
+    "x": "X",
     "telegram": "TG",
     "file": "FILE",
     "bot": "BOT",
@@ -89,7 +93,7 @@ def make_error_code(platform: str, category: str) -> str:
 
 # Ожидаемые ограничения платформ и сети, а не аварии: о них админов не зовут.
 _QUIET_FAILURE_CATEGORIES = frozenset({
-    "DURATION", "LARGE", "STORY_UNSUPPORTED", "NETWORK", "NETWORK_TIMEOUT", "TIMEOUT", "BLOCKED",
+    "QUEUE", "DURATION", "LARGE", "STORY_UNSUPPORTED", "NETWORK", "NETWORK_TIMEOUT", "TIMEOUT", "BLOCKED",
 })
 
 
@@ -213,6 +217,8 @@ def youtube_error_code(error_msg: str | BaseException) -> str:
     """Возвращает категорию частой ошибки YouTube/yt-dlp."""
     if type(error_msg).__name__ == "UserBlockedError":
         return "BLOCKED"
+    if isinstance(error_msg, DownloadQueueFull):
+        return "QUEUE"
     if isinstance(error_msg, (DurationLimitError, OSError, httpx.HTTPError)):
         return _category_from_exception(error_msg, youtube=True)
     if type(error_msg).__name__ == "CookieLoadError":
@@ -475,6 +481,10 @@ def classify_internal_error_category(
     """Классифицирует внутреннюю ошибку без возврата её текста пользователю."""
     if type(error_msg).__name__ == "UserBlockedError":
         return "BLOCKED"
+    if isinstance(error_msg, XVideoUnavailableError):
+        return "FORMAT_UNAVAILABLE"
+    if isinstance(error_msg, DownloadQueueFull):
+        return "QUEUE"
     if platform == "youtube":
         return youtube_error_code(error_msg)
     if isinstance(error_msg, (DurationLimitError, OSError, httpx.HTTPError)):
@@ -553,6 +563,10 @@ def build_public_error_message(
 ) -> str:
     """Строит безопасное пользовательское сообщение с диагностическим кодом."""
     category = classify_internal_error_category(platform, error_msg)
+    if isinstance(error_msg, DownloadQueueFull):
+        return DOWNLOAD_QUEUE_FULL.format(error_code=error_code)
+    if isinstance(error_msg, XVideoUnavailableError):
+        return X_NO_VIDEO_WITH_CODE.format(error_code=error_code)
     if category == "BLOCKED":
         return USER_BLOCKED_MESSAGE
     if category == "DURATION":
@@ -599,6 +613,7 @@ def build_public_error_message(
         "instagram": "Instagram",
         "rutube": "Rutube",
         "vk": "VK Video",
+        "x": "X",
     }.get(platform)
     if platform_name:
         template = (

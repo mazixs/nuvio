@@ -5,7 +5,7 @@ DIRECT_VIDEO_CACHE_KEY = "direct_video"
 
 # Платформы, у которых основная кнопка отдаёт единственный вариант видео,
 # поэтому один ключ кэша на URL достаточен.
-_DIRECT_VIDEO_PLATFORMS = frozenset({"tiktok", "instagram", "rutube", "vk"})
+_DIRECT_VIDEO_PLATFORMS = frozenset({"tiktok", "instagram", "rutube", "vk", "x"})
 
 
 def cache_key_for_main_action(platform: str, action: str) -> str | None:

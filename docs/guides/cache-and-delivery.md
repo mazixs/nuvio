@@ -34,7 +34,7 @@ Before deploying, take a consistent backup of the entire data directory, includi
 
 For rollback, stop both processes, preserve the current data and journal as a separate snapshot, and restore the selected pre-upgrade backup to a separate location for inspection first. Verify its integrity and legacy reader before replacing the cache database while both processes remain stopped. Restoring this snapshot loses cache entries learned after it was taken; keep the newer snapshot for recovery. Do not drop analytics/moderation or journal state as part of a cache rollback, and do not reinterpret uncertain dispatches as safe to replay. An older application does not understand the new delivery guarantees, so reverting the image alone is not an equivalent safe recovery strategy.
 
-The image builds pinned SQLite 3.53.4 from the official source archive and verifies its checksum and Python's loaded version. This addresses the upstream WAL-reset race absent from the inspected Debian 3.46.1 package. Direct installations must verify their own SQLite version and vendor fixes; a Python version alone is insufficient.
+The image builds pinned SQLite 3.55.0 from the official source archive and verifies its checksum and Python's loaded version. This addresses the upstream WAL-reset race absent from the inspected Debian 3.46.1 package. Direct installations must verify their own SQLite version and vendor fixes; a Python version alone is insufficient.
 
 ## Verification boundaries
 

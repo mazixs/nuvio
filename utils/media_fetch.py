@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 from config import BLOCKING_TASK_TIMEOUT, MAX_FILE_SIZE
 from utils import rutube_vk_utils, tiktok_instagram_utils, work_budget, youtube_utils
 from utils.logger import setup_logger
+from utils.media_errors import XVideoUnavailableError
 from utils.public_errors import is_connectivity_failure
 from utils.tg_video_choice import (
     select_audio_format,
@@ -40,6 +41,7 @@ _VK_HOSTS = frozenset({
     "vk.com", "www.vk.com", "m.vk.com", "vk.ru", "www.vk.ru", "vkvideo.ru", "www.vkvideo.ru",
 })
 _SINGLE_MEDIA_ROUTES: dict[str, tuple[tuple[frozenset[str], re.Pattern[str]], ...]] = {
+    "x": ((rutube_vk_utils.X_HOSTS, rutube_vk_utils.X_POST_PATH),),
     "youtube": (
         (frozenset({"youtube.com", "www.youtube.com"}), re.compile(r"/shorts/[A-Za-z0-9_-]{11}")),
         (frozenset({"youtu.be"}), re.compile(r"/[A-Za-z0-9_-]{11}")),
@@ -240,6 +242,17 @@ def _prepare_rutube(url: str, media_type: str, session_id: str) -> PreparedDownl
     return PreparedDownload(functools.partial(download, url, session_id))
 
 
+def _prepare_x(url: str, media_type: str, session_id: str) -> PreparedDownload:
+    try:
+        info = rutube_vk_utils.get_x_info(url, session_id=session_id)
+    except XVideoUnavailableError as exc:
+        raise UnsupportedMediaError("В посте X нет выбранного видео") from exc
+    download = (
+        rutube_vk_utils.download_x_audio if media_type == "audio" else rutube_vk_utils.download_x_video
+    )
+    return PreparedDownload(functools.partial(download, url, session_id, video_info=info))
+
+
 def _prepare_vk(url: str, media_type: str, session_id: str) -> PreparedDownload:
     try:
         info = rutube_vk_utils.get_vk_info(url, session_id=session_id)
@@ -263,6 +276,7 @@ _PREPARERS = {
     "tiktok": _prepare_tiktok,
     "instagram": _prepare_instagram,
     "rutube": _prepare_rutube,
+    "x": _prepare_x,
     "vk": _prepare_vk,
 }
 
