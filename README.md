@@ -2,11 +2,11 @@
 <h1 align="center">Nuvio</h1>
 <p align="center">English · <a href="README.ru.md">Русский</a></p>
 
-Nuvio is an asynchronous Telegram bot for downloading video, photo posts, and audio from YouTube, TikTok, Instagram, Rutube, and VK Video. It includes an analytics WebUI, a Telegram file ID cache, and pinned yt-dlp updates.
+Nuvio is an asynchronous Telegram bot for downloading video, photo posts, and audio from YouTube, TikTok, Instagram, Rutube, VK Video, and X. It includes an analytics WebUI, a Telegram file ID cache, and pinned yt-dlp updates.
 
 ## Features
 
-- YouTube videos and Shorts, TikTok videos and photo posts, Instagram posts, reels and carousels, Rutube, and VK Video.
+- YouTube videos and Shorts, TikTok videos and photo posts, Instagram posts, reels and carousels, Rutube, VK Video, and X.
 - YouTube audio selection prefers a Russian track when one is available within the Telegram size limit. The audio menu identifies track languages.
 - Photo posts are delivered as images, with audio sent separately when available.
 - Audio extraction through FFmpeg, including MP3 192k for video sources.
@@ -22,6 +22,7 @@ Nuvio is an asynchronous Telegram bot for downloading video, photo posts, and au
 
 ### Platform notes
 
+- X (Twitter) supports public posts on `x.com` and `twitter.com`. Send a post link to get its first video, or use `https://x.com/example/status/123456789/video/2` to select the second attachment. You can also extract MP3 audio.
 - Rutube supports standard videos, Shorts, embeds, and playlists without cookies.
 - VK Video supports videos, clips, wall posts, and completed live streams. For direct MP4 files, the bot chooses the best quality within the Telegram size limit. Active live streams are not sent as files.
 - TikTok photo posts and Instagram carousels are sent as image sets. A post without audio still delivers its images.
@@ -83,6 +84,7 @@ The sole environment template is [`.env.example`](.env.example). Keep the workin
 | `API_MAX_FILE_SIZE_MB` | `2000` | Largest file the HTTP API downloads, independent of the Telegram mode |
 | `API_STORAGE_LIMIT_MB` | `10000` | Disk space for finished HTTP API files of all keys |
 | `DOWNLOAD_WORKERS` | `8` | Worker threads for blocking downloads and FFmpeg tasks |
+| `DOWNLOAD_QUEUE_SIZE` | `128` | Waiting Telegram operations, excluding running work. Cancel buttons bypass this queue. |
 | `BLOCKING_TASK_TIMEOUT` | `600` | Blocking task timeout in seconds |
 | `TIKTOK_FAST_PATH` | `true` | Direct TikTok H.264 path; part of the cache recipe, so changing it selects a different cached output |
 | `INSTAGRAM_FAST_PATH` | `true` | Direct Instagram GraphQL media path; keeps the same quality |

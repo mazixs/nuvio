@@ -67,7 +67,7 @@ logger = setup_logger("nuvio.api")
 
 API_PREFIX = "/api/v1"
 DOCS_URL = "/api/docs"
-SWAGGER_UI_VERSION = "5.34.1"
+SWAGGER_UI_VERSION = "5.36.0"
 POLL_INTERVAL_SECONDS = 2
 SWEEP_INTERVAL_SECONDS = 60
 # Неверные ключи с одного адреса. Ключ на ~190 бит не подобрать, поэтому лимит
@@ -184,8 +184,8 @@ app = FastAPI(
     title="Nuvio API",
     version="1",
     description=(
-        "Download video or audio by link from YouTube, TikTok, Instagram, Rutube "
-        "and VK Video. Create a job, poll its status, then fetch the file."
+        "Download video or audio by link from YouTube, TikTok, Instagram, Rutube, "
+        "VK Video and X. Create a job, poll its status, then fetch the file."
     ),
     # Страница описания собрана ниже: своя закрепляет версию Swagger UI.
     docs_url=None,
@@ -433,7 +433,7 @@ class DownloadRequest(BaseModel):
 
     url: str = Field(
         min_length=1, max_length=URL_MAX_LENGTH,
-        description="Link to a YouTube, TikTok, Instagram, Rutube or VK Video post.",
+        description="Link to a YouTube, TikTok, Instagram, Rutube, VK Video or X post.",
         examples=["https://www.youtube.com/watch?v=6WFj-CKldv4"],
     )
     type: Literal["video", "audio"] = Field("video", description="What to download.")
@@ -501,7 +501,7 @@ async def create_download(
     if platform is None:
         raise ApiError(
             422, "unsupported_url",
-            "Use an http(s) link to YouTube, TikTok, Instagram, Rutube or VK Video.",
+            "Use an http(s) link to YouTube, TikTok, Instagram, Rutube, VK Video or X.",
         )
     try:
         job = jobs.submit(identity.id, url, platform, payload.type)

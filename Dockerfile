@@ -3,9 +3,9 @@ FROM python:3.14-slim@sha256:0741d101873c12ab927e6f8653feb8862b9bd58771177acb1b8
 # Исправленная библиотека собирается отдельно, инструменты сборки не входят в рабочий образ.
 RUN apt-get update && apt-get install -y --no-install-recommends gcc make libc6-dev \
     && rm -rf /var/lib/apt/lists/*
-RUN python -c "import hashlib, urllib.request; data=urllib.request.urlopen('https://www.sqlite.org/2026/sqlite-autoconf-3530400.tar.gz', timeout=60).read(); assert hashlib.sha256(data).hexdigest() == '0e9483900e92cd5de8fd48d16bf9200145a61f7fd5be542a5ac81d8a9516eb9c'; open('/tmp/sqlite.tar.gz', 'wb').write(data)" \
+RUN python -c "import hashlib, urllib.request; data=urllib.request.urlopen('https://www.sqlite.org/2026/sqlite-autoconf-3550000.tar.gz', timeout=60).read(); assert hashlib.sha256(data).hexdigest() == '1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8'; open('/tmp/sqlite.tar.gz', 'wb').write(data)" \
     && tar -xzf /tmp/sqlite.tar.gz -C /tmp \
-    && cd /tmp/sqlite-autoconf-3530400 \
+    && cd /tmp/sqlite-autoconf-3550000 \
     && ./configure --prefix=/opt/sqlite \
     && make -j2 && make install
 
@@ -66,7 +66,7 @@ COPY --from=denoland/deno:bin-2.9.7@sha256:bc5aa4466e21b6d3021226a85ba2e1911f7c3
 
 # Python должен загрузить именно библиотеку с исправленной гонкой WAL.
 COPY --from=sqlite-builder /opt/sqlite/lib/libsqlite3.so* /usr/local/lib/
-RUN ldconfig && python -c "import sqlite3; assert sqlite3.sqlite_version == '3.53.4'"
+RUN ldconfig && python -c "import sqlite3; assert sqlite3.sqlite_version == '3.55.0'"
 
 WORKDIR /app
 

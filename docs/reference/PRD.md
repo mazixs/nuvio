@@ -13,7 +13,7 @@ This is a dated product snapshot. For current setup, versions, and operating beh
 
 ### 1.1 What is Nuvio?
 
-Nuvio is an open-source Telegram bot for downloading videos, photo posts, and audio from YouTube, TikTok, Instagram, Rutube, and VK Video. It offers format selection buttons, caches Telegram `file_id` values for repeated delivery, and includes an analytics WebUI.
+Nuvio is an open-source Telegram bot for downloading videos, photo posts, and audio from YouTube, TikTok, Instagram, Rutube, VK Video, and X. It offers format selection buttons, caches Telegram `file_id` values for repeated delivery, and includes an analytics WebUI.
 
 ### 1.2 Audience
 
@@ -409,16 +409,16 @@ Tag v* → Release:
 | Package | Purpose |
 |---|---|
 | `python-telegram-bot[job-queue]` 22.8 | Telegram Bot API (async) |
-| `yt-dlp[default]` 2026.11.22.232654.dev0 | Downloading videos from platforms |
-| `curl_cffi` 0.16.0 | Impersonation of HTTP requests from browsers |
+| `yt-dlp[default]` 2026.12.14.235905.dev0 | Downloading videos from platforms |
+| `curl_cffi` 0.17.1 | Impersonation of HTTP requests from browsers |
 | `httpx` 0.28.1 | HTTP client |
-| `python-dotenv` 1.2.2 | Load environment settings |
-| `fastapi` 0.141.1 | WebUI |
-| `uvicorn[standard]` 0.53.0 | ASGI server for the WebUI |
+| `python-dotenv` 1.2.4 | Load environment settings |
+| `fastapi` 0.168.2 | WebUI |
+| `uvicorn[standard]` 0.58.0 | ASGI server for the WebUI |
 | `jinja2` 3.1.6 | Template engine |
 | `itsdangerous` 2.2.0 | Signed sessions |
-| `python-multipart` 0.0.32 | Processing of forms |
-| `pytest` 9.1.1 | Testing |
+| `python-multipart` 0.0.36 | Processing of forms |
+| `pytest` 9.2.0 | Testing |
 
 **System requirements:** Python 3.14+, FFmpeg, Git, and Deno for the full YouTube format set.
 
@@ -430,7 +430,7 @@ Tag v* → Release:
 
 ### Potential directions
 
-- Support for additional platforms (Twitter/X, VK Video, Twitch clips)
+- Support for additional platforms (Twitch clips)
 - Localization of the bot interface (i18n)
 - Webhook mode for production (instead of polling)
 - Prometheus metrics for the monitoring

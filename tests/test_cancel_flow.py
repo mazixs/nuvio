@@ -47,6 +47,7 @@ def context():
 
 def _query(edit):
     return SimpleNamespace(
+        answer=AsyncMock(),
         edit_message_text=edit,
         from_user=SimpleNamespace(id=7),
         message=SimpleNamespace(chat=SimpleNamespace(send_action=AsyncMock())),
@@ -54,9 +55,11 @@ def _query(edit):
 
 
 def _cancel(context, edit):
-    return asyncio.run(
-        telegram_utils._handle_main_callback(_query(edit), context, 7, TOKEN, "cancel")
+    query = _query(edit)
+    asyncio.run(
+        telegram_utils._handle_main_callback(query, context, 7, TOKEN, "cancel")
     )
+    query.answer.assert_awaited_once()
 
 
 def test_cancel_tells_the_user_what_happened(context):

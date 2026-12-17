@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 DownloadStatus = Literal["queued", "running", "succeeded", "failed", "cancelled", "expired"]
-Platform = Literal["youtube", "tiktok", "instagram", "rutube", "vk"]
+Platform = Literal["youtube", "tiktok", "instagram", "rutube", "vk", "x"]
 DownloadErrorCode = Literal[
     "unsupported_media",
     "format_unavailable",

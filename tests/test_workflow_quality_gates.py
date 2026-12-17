@@ -117,6 +117,25 @@ def test_dev_tools_are_pinned_and_not_installed_in_runtime_image():
     assert 'select = ["E4", "E7", "E9", "F"]' in ruff_config
 
 
+def test_tests_use_the_same_runtime_packages_as_the_image():
+    """Обновление только одного lock-файла не должно менять окружение тестов."""
+    def pins(path):
+        lines = path.read_text(encoding="utf-8").replace("\\\n", " ").splitlines()
+        packages = {}
+        for line in lines:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            package, *hashes = line.split()
+            name, version = package.split("==")
+            assert hashes and all(re.fullmatch(r"--hash=sha256:[a-f0-9]{64}", h) for h in hashes), name
+            packages[name] = version
+        return packages
+
+    runtime = pins(RUNTIME_REQUIREMENTS)
+    dev = pins(DEV_REQUIREMENTS)
+    assert runtime.items() <= dev.items()
+
+
 def test_all_external_actions_are_pinned_to_full_commit_sha():
     for path in (CI_WORKFLOW, RELEASE_WORKFLOW):
         workflow = path.read_text(encoding="utf-8")

@@ -21,6 +21,7 @@ Examples:
 - `IG` - Instagram extraction or download pipeline.
 - `RU` - Rutube extraction or download pipeline.
 - `VK` - VK Video extraction or download pipeline.
+- `X` - X (Twitter) extraction or download pipeline.
 - `TG` - Telegram API, delivery, or network path.
 - `FILE` - local filesystem, temporary files, permissions, or a missing file.
 - `BOT` - bot orchestration, callback handling, or general runtime flow.
@@ -38,7 +39,7 @@ The category segment is limited to eight characters. Logs and codes may therefor
 - `COOKIE` - a cookie file could not be read or parsed.
 - `DATA` - incomplete or corrupt data from an extractor.
 - `DOWNLOAD` - the downloader refused without enough evidence for a more specific cause.
-- `DURATION` - video exceeds the bot's duration limit. YouTube and Rutube metadata enforce the current 180-minute limit; VK recordings retain their separate file-size policy.
+- `DURATION` - video exceeds the bot's duration limit. YouTube, Rutube, and X metadata enforce the current 180-minute limit; VK recordings retain their separate file-size policy.
 - `EXTRACTO` - extractor or runtime logic failed.
 - `FFMPEG` - FFmpeg media processing failed.
 - `FFMPEG_M` - FFmpeg is missing or the merge pipeline cannot use it.
@@ -50,6 +51,7 @@ The category segment is limited to eight characters. Logs and codes may therefor
 - `MEDIA_FO` - the CDN rejected an issued media URL. This does not establish that the video is private: an individual stream may have expired or platform delivery rules may have changed. A cluster of these codes for one platform suggests the latter; investigate with the [YouTube download runbook](../runbooks/youtube-download-runbook.md).
 - `NETWORK` - connection or transport failure, including DNS resolution failure, an unreachable network or host, and a refused connection; recovery is not guaranteed.
 - `NETWORK_` - timeout during a YouTube operation.
+- `QUEUE` - all Telegram download workers and waiting slots are occupied.
 - `RATE_LI` - platform rate limit.
 - `RENDER` - Telegram rejected message markup.
 - `ROUTE` - the handler received a post type that needs another delivery path.
@@ -73,6 +75,7 @@ New errors must not use the `UNKNOWN` category. Previously issued `UNKNOWN` code
 | Format unavailable (`FORMAT_U`) | Offer another available video/audio format or link, with the error code. | Yes; repeated failures can indicate an extractor regression. |
 | YouTube reports video unavailable (`UNAVAILA`) | State the reported unavailability without guessing its cause. Offer another link or administrator help if the video opens for the user. Do not recommend waiting. | Yes; a generic response can also reflect an extraction/client regression. |
 | Platform access refusal (`ACCESS`, `ACCESS_R`) | Explain that access failed; authentication, removal, and an expired link are possibilities, not confirmed facts. | Yes; retain the original exception and cookie diagnostics. |
+| Download queue full (`QUEUE`) | Ask the user to resubmit the link later. | No. |
 | Rate limit (`RATE_LI`) | Explain the reported request limit and suggest a later attempt without a recovery deadline. | Yes. |
 | Connection failure or deadline (`NETWORK`, `NETWORK_`, `TIMEOUT`) | Describe the connection failure or exceeded deadline. A repeat is optional and does not promise success. | No; retain a warning. Unconfirmed Telegram delivery still uses its separate no-resend message. |
 | Stuck HTTP API worker (`STUCK`) | The client gets the `timeout` error with this code as its reference. | Yes; unlike an ordinary deadline, the worker never returned and still holds its slot. |

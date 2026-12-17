@@ -65,6 +65,7 @@ Invalid or out-of-range values fall back to the default with a warning in the lo
 |---|---|---|
 | `LOG_LEVEL` | `INFO` | Log level |
 | `DOWNLOAD_WORKERS` | `8` | Worker threads for blocking operations |
+| `DOWNLOAD_QUEUE_SIZE` | `128` | Pending Telegram operations (1 to 4096). Queue time counts toward the operation timeout. |
 | `BLOCKING_TASK_TIMEOUT` | `600` | Blocking task timeout in seconds |
 | `YTDLP_CLI_FALLBACK` | `true` | Use yt-dlp CLI as a fallback |
 | `YTDLP_CLI_TIMEOUT` | `900` | CLI timeout in seconds |
