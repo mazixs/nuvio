@@ -409,7 +409,7 @@ Tag v* → Release:
 | Package | Purpose |
 |---|---|
 | `python-telegram-bot[job-queue]` 22.8 | Telegram Bot API (async) |
-| `yt-dlp[default]` 2026.12.14.235905.dev0 | Downloading videos from platforms |
+| `yt-dlp[default]` 2026.12.18.232715.dev0 | Downloading videos from platforms |
 | `curl_cffi` 0.17.1 | Impersonation of HTTP requests from browsers |
 | `httpx` 0.28.1 | HTTP client |
 | `python-dotenv` 1.2.4 | Load environment settings |

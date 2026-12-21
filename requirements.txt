@@ -1383,9 +1383,9 @@ websockets==17.4 \
     # via
     #   uvicorn
     #   yt-dlp
-yt-dlp==2026.12.14.235905.dev0 \
-    --hash=sha256:2e73a29be74ef49e8329e5fad1912f3707e9dffc9ab56b16c7d33129efd8fd45 \
-    --hash=sha256:ce25efadaac0c1800fbfa60605187b8154b844de18ce55b4c33d93c32f1f5366
+yt-dlp==2026.12.18.232715.dev0 \
+    --hash=sha256:5cfed22ad1a52b352310964d1f0457d9cbb954834f8b1409ea96012338fe219b \
+    --hash=sha256:5ea99755780634a9710098fee7b37f6930ae12f38b1417713d25f4e1ebeaf360
     # via -r requirements.in
 yt-dlp-ejs==0.9.0 \
     --hash=sha256:26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b \

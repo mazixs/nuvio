@@ -350,7 +350,7 @@ uv pip compile --python-version 3.14 --generate-hashes --output-file requirement
 Для yt-dlp используйте одну команду с точной версией:
 
 ```bash
-python scripts/update_ytdlp.py 2026.12.14.235905.dev0
+python scripts/update_ytdlp.py 2026.12.18.232715.dev0
 ```
 
 Она обновляет pin и оба lock-файла, затем проверяет код. Еженедельная задача
