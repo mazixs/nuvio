@@ -413,11 +413,11 @@ Tag v* → Release:
 | `curl_cffi` 0.17.1 | Impersonation of HTTP requests from browsers |
 | `httpx` 0.28.1 | HTTP client |
 | `python-dotenv` 1.2.4 | Load environment settings |
-| `fastapi` 0.168.2 | WebUI |
+| `fastapi` 0.168.3 | WebUI |
 | `uvicorn[standard]` 0.58.0 | ASGI server for the WebUI |
 | `jinja2` 3.1.6 | Template engine |
 | `itsdangerous` 2.2.0 | Signed sessions |
-| `python-multipart` 0.0.36 | Processing of forms |
+| `python-multipart` 0.0.37 | Processing of forms |
 | `pytest` 9.2.0 | Testing |
 
 **System requirements:** Python 3.14+, FFmpeg, Git, and Deno for the full YouTube format set.
