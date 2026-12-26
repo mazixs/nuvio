@@ -4,31 +4,57 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ t('Analytics') }}{% endblock %} | Nuvio</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="stylesheet" href="/static/style.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3"></script>
+    {% if request.url.path in ['/settings', '/api-keys'] %}
+    <link rel="stylesheet" href="/static/controls.css">
+    {% elif view|default('') == 'analytics' or request.url.path.startswith('/users') or request.url.path == '/feedback' %}
+    <link rel="stylesheet" href="/static/reports.css">
+    {% endif %}
+    {% block head %}{% endblock %}
 </head>
 <body>
-    <nav class="navbar">
-        <a href="/" class="nav-brand"><img src="/static/logo.svg" alt="Nuvio" class="nav-logo">Nuvio</a>
-        <div class="nav-links">
-            <a href="/" class="nav-link {% block nav_dashboard %}{% endblock %}">{{ t('Dashboard') }}</a>
-            <a href="/users" class="nav-link {% block nav_users %}{% endblock %}">{{ t('Users') }}</a>
-            <a href="/feedback" class="nav-link {% block nav_feedback %}{% endblock %}">{{ t('Feedback') }}</a>
-            <a href="/api-keys" class="nav-link {% block nav_api_keys %}{% endblock %}">{{ t('API keys') }}</a>
-            <a href="/settings" class="nav-link {% block nav_settings %}{% endblock %}">{{ t('Settings') }}</a>
-            <div class="language-switch" role="group" aria-label="{{ t('Language') }}">
-                <a href="/language/en?next={{ request.url.path | urlencode }}" lang="en" hreflang="en" aria-label="English" {% if language == 'en' %}aria-current="true"{% endif %}>EN</a>
-                <a href="/language/ru?next={{ request.url.path | urlencode }}" lang="ru" hreflang="ru" aria-label="Русский" {% if language == 'ru' %}aria-current="true"{% endif %}>RU</a>
-            </div>
-            <a href="/logout" class="nav-link nav-logout">{{ t('Log out') }}</a>
-        </div>
+{% set login = request.url.path == '/login' %}
+<header class="masthead container">
+    <a class="brand" href="{{ '/login' if login else '/' }}"><img src="/static/logo.svg" alt="" width="35" height="35">Nuvio</a>
+    {% if not login %}
+    <nav class="tabs" aria-label="{{ t('Dashboard') }}">
+        {% set tab_period = period|default('week') %}
+        {% for key, label, icon in [
+            ('overview', 'Overview', 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'),
+            ('compare', 'Compare', 'M4 20V9h3v11zM11 20V3h3v17zM18 20v-7h3v7z'),
+            ('analytics', 'Analytics', 'M3 3v17h18M6 14l4-5 4 3 6-7')
+        ] %}
+        <a href="/?period={{ tab_period }}&amp;view={{ key }}" {% if view == key %}aria-current="page"{% endif %}>
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ t(label) }}
+        </a>
+        {% endfor %}
     </nav>
-    <main class="container">
-        {% block content %}{% endblock %}
-    </main>
+    {% endif %}
+    <div class="tools">
+        <div class="language-switch" role="group" aria-label="{{ t('Language') }}">
+            {% for code, name in [('en','English'), ('ru','Русский')] %}
+            <a href="/language/{{ code }}?next={{ return_path | urlencode }}" lang="{{ code }}" hreflang="{{ code }}" aria-label="{{ name }}" {% if language == code %}aria-current="true"{% endif %}>{{ code|upper }}</a>
+            {% endfor %}
+        </div>
+        {% if not login %}
+        <button class="menu-button" popovertarget="management" aria-label="{{ t('Manage') }}" title="{{ t('Manage') }}">
+            <span>{{ t('Manage') }}</span>
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        {% endif %}
+    </div>
+</header>
+{% if not login %}
+<nav id="management" popover aria-label="{{ t('Manage') }}">
+    {% for path, label in [('/users','Users'),('/feedback','Feedback'),('/api-keys','API keys'),('/settings','Settings'),('/logout','Log out')] %}
+    {% set active = request.url.path == path or (path == '/users' and request.url.path.startswith('/users/')) %}
+    <a href="{{ path }}" class="nav-link{% if active %} active{% endif %}" {% if active %}aria-current="page"{% endif %}>{{ t(label) }}</a>
+    {% endfor %}
+</nav>
+{% endif %}
+<main class="container">
+    {% block content %}{% endblock %}
+</main>
 </body>
 </html>

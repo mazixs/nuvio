@@ -1,6 +1,25 @@
-"""English-first copy for the WebUI, with an optional Russian translation."""
+"""Английские строки WebUI и дополнительный перевод на русский."""
+
+from web.prism_i18n import RU as PRISM_RU
 
 RUSSIAN = {
+    **PRISM_RU,
+    "Manage": "Управление",
+    "Compare": "Сравнение",
+    "ID or @username": "ID или @username",
+    "Search": "Найти",
+    "All users": "Все пользователи",
+    "Allowed users": "С доступом",
+    "Blocked users": "Заблокированные",
+    "Last 24 hours": "За 24 часа",
+    "New users": "Новые пользователи",
+    "Active users": "Активные пользователи",
+    "All time": "За всё время",
+    "Latest comments on ratings below 7": "Последние комментарии к оценкам ниже 7",
+    "Audience": "Аудитория",
+    "Daily activity": "Динамика по дням",
+    "Reach": "Охват",
+    "Users who made a request": "Пользователи, отправившие запрос",
     "Next cleanup check": "Следующая проверка очистки",
     "Within a day while the bot is running": "В течение суток, если бот запущен",
     "Media cache": "Кеш медиа",

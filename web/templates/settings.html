@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block title %}{{ t('Settings') }}{% endblock %}
-{% block nav_settings %}active{% endblock %}
 {% block content %}
 
 <div class="page-header">
@@ -10,130 +9,119 @@
     </div>
 </div>
 
-{% if saved %}
-<div class="alert alert-success">{{ t('Interval saved. It will apply to the next survey run.') }}</div>
-{% endif %}
-{% if error %}
-<div class="alert alert-error">{{ error }}</div>
-{% endif %}
+{% if saved %}<p role="status" class="notice">{{ t('Interval saved. It will apply to the next survey run.') }}</p>{% endif %}
+{% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
+{% if cache_saved %}<p class="notice" role="status">{{ t('Cache settings saved. No restart is needed.') }}</p>{% endif %}
+{% if cache_error %}<p class="notice error" role="alert">{{ cache_error }}</p>{% endif %}
 
-<section class="cache-settings" aria-labelledby="cache-title">
-    <h2 id="cache-title">{{ t('Media cache') }}</h2>
-    <p>{{ t('Videos, photos, albums and audio are stored as Telegram file references. Media files are not kept here.') }}</p>
-    {% if cache_saved %}<p class="alert alert-success" role="status">{{ t('Cache settings saved. No restart is needed.') }}</p>{% endif %}
-    {% if cache_error %}<p class="alert alert-error" role="alert">{{ cache_error }}</p>{% endif %}
-    <form method="POST" action="/settings/cache">
+<section class="setting-row" aria-labelledby="cache-title">
+    <div class="setting-intro">
+        <svg class="ic" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m2 7 10-5 10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5"/>
+        </svg>
+        <h2 id="cache-title">{{ t('Media cache') }}</h2>
+        <p>{{ t('Videos, photos, albums and audio are stored as Telegram file references. Media files are not kept here.') }}</p>
+    </div>
+    <form method="POST" action="/settings/cache" class="cache-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <label class="cache-toggle"><input type="checkbox" name="cache_auto_cleanup_enabled" id="cache-cleanup-toggle" value="true" {% if cache_policy.enabled %}checked{% endif %}> {{ t('Automatically remove unused cache entries') }}</label>
+        <label class="cache-toggle">
+            <input type="checkbox" name="cache_auto_cleanup_enabled" id="cache-cleanup-toggle" value="true"
+                   {% if cache_policy.enabled %}checked{% endif %} aria-describedby="cache-retention-hint">
+            {{ t('Automatically remove unused cache entries') }}
+        </label>
         <p id="cache-retention-hint">{{ t('When switched off, valid references and source links have no expiration. Temporary media cleanup continues separately.') }}</p>
-        <label for="cache_retention_days">{{ t('Days since last successful reuse') }}</label>
-        <input type="number" id="cache_retention_days" name="cache_retention_days" min="1" max="36500" value="{{ cache_policy.days }}" required {% if not cache_policy.enabled %}disabled{% endif %} aria-describedby="cache-retention-hint cache-schedule">
+        <div class="retention-field">
+            <label for="cache_retention_days">{{ t('Days since last successful reuse') }}</label>
+            <input type="number" id="cache_retention_days" name="cache_retention_days" min="1" max="36500"
+                   inputmode="numeric" value="{{ cache_policy.days }}" required
+                   {% if not cache_policy.enabled %}disabled{% endif %} aria-describedby="cache-retention-hint cache-schedule">
+        </div>
         <p id="cache-schedule">{{ t('Enabled cleanup is checked daily. Changing the period does not delete entries immediately.') }}</p>
-        <button type="submit" class="btn btn-primary">{{ t('Save cache settings') }}</button>
+        <button type="submit" class="btn">{{ t('Save cache settings') }}</button>
     </form>
-    {% if cache_available %}
-    <dl class="cache-summary">
-        <div><dt>{{ t('Files') }}</dt><dd>{{ cache_stats.artifacts }}</dd></div>
-        <div><dt>{{ t('Complete publications') }}</dt><dd>{{ cache_stats.manifests }}</dd></div>
-        <div><dt>{{ t('Source links') }}</dt><dd>{{ cache_stats.artifact_aliases }}</dd></div>
-        <div><dt>{{ t('Database and WAL') }}</dt><dd>{{ '%.2f'|format(cache_stats.bytes / 1048576) }} MiB</dd></div>
-    </dl>
-    {% else %}<p>{{ t('Cache statistics are currently unavailable.') }}</p>{% endif %}
-    <p>{{ t('Next cleanup check') }}: {{ t('Within a day while the bot is running') if cache_policy.enabled else t('Disabled') }}.</p>
-    <p>{{ t('Last cleanup') }}: {{ cache_policy.last_cleanup or t('Never') }}. {{ t('Automatic cleanup') }}: {{ t('Enabled') if cache_policy.enabled else t('Disabled') }}.</p>
+    <div class="setting-results">
+        {% if cache_available %}
+        <dl class="setting-totals">
+            <div><dt>{{ t('Files') }}</dt><dd>{{ cache_stats.artifacts }}</dd></div>
+            <div><dt>{{ t('Complete publications') }}</dt><dd>{{ cache_stats.manifests }}</dd></div>
+            <div><dt>{{ t('Source links') }}</dt><dd>{{ cache_stats.artifact_aliases }}</dd></div>
+            <div><dt>{{ t('Database and WAL') }}</dt><dd>{{ '%.2f'|format(cache_stats.bytes / 1048576) }} <small>MiB</small></dd></div>
+        </dl>
+        {% else %}<p>{{ t('Cache statistics are currently unavailable.') }}</p>{% endif %}
+        <dl class="cleanup-history">
+            {% if not cache_error %}
+            <div><dt>{{ t('Automatic cleanup') }}</dt><dd>{{ t('Enabled') if cache_policy.enabled else t('Disabled') }}</dd></div>
+            <div><dt>{{ t('Next cleanup check') }}</dt><dd>{{ t('Within a day while the bot is running') if cache_policy.enabled else t('Disabled') }}</dd></div>
+            {% endif %}
+            <div><dt>{{ t('Last cleanup') }}</dt><dd>{{ cache_policy.last_cleanup or t('Never') }}</dd></div>
+        </dl>
+    </div>
 </section>
 
-<form method="POST" action="/settings" class="tuner" id="csi-tuner"
-      data-zone="{{ csi_zone }}"
-      data-horizon="{{ csi_track_horizon }}">
-
-    <header class="tuner-head">
-        <span class="eyebrow">{{ t('Satisfaction surveys') }}</span>
-        <span class="zone-tag" data-role="zone-tag">{{ csi_zone_label }}</span>
-    </header>
-
-    <div class="tuner-body">
-
-        <section class="tuner-control">
-            <h2 class="control-title">{{ t('How often each person receives a survey') }}</h2>
-
-            <div class="readout">
-                <input class="readout-value" type="number" name="csi_interval_days"
-                       id="csi_interval_days" inputmode="numeric"
-                       min="{{ csi_interval_min }}" max="{{ csi_interval_max }}" step="1"
-                       value="{{ csi_interval_days }}" required
-                       aria-describedby="cadence-phrase">
-                <span class="readout-unit" data-role="unit">{{ csi_interval_unit }}</span>
-                <span class="readout-phrase" id="cadence-phrase" data-role="cadence">{{ csi_cadence }}</span>
+<form method="POST" action="/settings" class="setting-row" id="csi-tuner" aria-labelledby="survey-title"
+      data-zone="{{ csi_zone }}" data-horizon="{{ csi_track_horizon }}">
+    <div class="setting-intro">
+        <svg class="ic" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M5 18a9 9 0 1 1 4 2l-6 2Z M9 10v1m6-1v1m-6 3q3 3 6 0"/>
+        </svg>
+        <h2 id="survey-title">{{ t('Satisfaction surveys') }}</h2>
+        <p>{{ t('The queue is checked daily, so the new interval takes effect within a day.') }}</p>
+    </div>
+    <div class="survey-form">
+        <label for="csi_interval_days">{{ t('How often each person receives a survey') }}</label>
+        <div class="survey-value">
+            <input type="number" name="csi_interval_days" id="csi_interval_days" inputmode="numeric"
+                   min="{{ csi_interval_min }}" max="{{ csi_interval_max }}" step="1"
+                   value="{{ csi_interval_days }}" required aria-describedby="cadence-phrase">
+            <span data-role="unit">{{ csi_interval_unit }}</span>
+            <span id="cadence-phrase" data-role="cadence">{{ csi_cadence }}</span>
+            <span data-role="zone-tag">{{ csi_zone_label }}</span>
+        </div>
+        <input type="range" id="csi_interval_slider" aria-label="{{ t('Interval in days') }}"
+               min="0" max="1000" step="1" value="0" aria-hidden="true" tabindex="-1">
+        <div class="survey-presets">
+            {% for days, title in csi_interval_presets %}
+            <button type="button" class="preset{% if days == csi_interval_days %} preset-on{% endif %}"
+                    data-days="{{ days }}" aria-pressed="{{ 'true' if days == csi_interval_days else 'false' }}">{{ title }}</button>
+            {% endfor %}
+        </div>
+        <p class="survey-warning">{{ t('Weekly surveys or more often can prompt users to remove the bot.') }}</p>
+        <button type="submit" class="btn">{{ t('Save interval') }}</button>
+    </div>
+    <div class="setting-results" aria-live="polite">
+        <dl class="setting-totals">
+            <div class="survey-queue">
+                <dt>{{ t('Queued for the next survey run') }}</dt>
+                <dd><span data-role="queue">{{ csi_queue_size if csi_queue_size is not none else '-' }}</span>
+                    <small data-role="queue-hint">{{ csi_queue_hint }}</small></dd>
             </div>
-
-            <label class="slider-label" for="csi_interval_slider">{{ t('Interval in days') }}</label>
-            <!-- Шкала логарифмическая: на линейной 1–365 весь рабочий диапазон
-                 7–90 дней ужимается в первую четверть хода и не настраивается. -->
-            <input class="slider" type="range" id="csi_interval_slider"
-                   min="0" max="1000" step="1" value="0" aria-hidden="true" tabindex="-1">
-
-            <div class="presets">
-                {% for days, title in csi_interval_presets %}
-                <button type="button" class="preset{% if days == csi_interval_days %} preset-on{% endif %}"
-                        data-days="{{ days }}" aria-pressed="{{ 'true' if days == csi_interval_days else 'false' }}">{{ title }}</button>
+            <div>
+                <dt>{{ t('Surveys per person per year') }}</dt>
+                <dd>≈<span data-role="per-year">{{ csi_per_year }}</span></dd>
+            </div>
+            <div>
+                <dt>{{ t('Responses collected') }}</dt>
+                <dd>{{ csi_total_responses }}
+                    {% if csi_total_responses %}<small>{{ t('average rating') }} {{ csi_avg_rating }}</small>
+                    {% else %}<small>{{ t('No responses yet') }}</small>{% endif %}</dd>
+            </div>
+        </dl>
+        <figure class="survey-track">
+            <figcaption>
+                <span>{{ csi_track_horizon }} {{ t('days ahead · one person') }}</span>
+                <span><b data-role="track-count">{{ csi_dispatch_offsets | length }}</b> {{ t('scheduled') }}</span>
+            </figcaption>
+            <div data-role="rail" aria-hidden="true">
+                {% for offset in csi_dispatch_offsets %}
+                <i class="tick" style="left: {{ (offset / csi_track_horizon * 100) | round(3) }}%"></i>
                 {% endfor %}
             </div>
-
-            <figure class="track" aria-hidden="true">
-                <figcaption class="track-caption">
-                    <span>{{ csi_track_horizon }} {{ t('days ahead · one person') }}</span>
-                    <span class="track-count"><span data-role="track-count">{{ csi_dispatch_offsets | length }}</span> {{ t('scheduled') }}</span>
-                </figcaption>
-                <div class="track-rail" data-role="rail">
-                    {% for offset in csi_dispatch_offsets %}
-                    <i class="tick{% if loop.first %} tick-now{% endif %}"
-                       style="left: {{ (offset / csi_track_horizon * 100) | round(3) }}%"></i>
-                    {% endfor %}
-                </div>
-                <div class="track-scale">
-                    <span>{{ t('today') }}</span>
-                    <span>+{{ csi_track_horizon }} {{ t('day') }}</span>
-                </div>
-            </figure>
-
-            <p class="pressure-note" data-role="pressure">
-                {{ t('Weekly surveys or more often can prompt users to remove the bot.') }}
-            </p>
-        </section>
-
-        <section class="tuner-effect" aria-live="polite">
-            <div class="metric">
-                <span class="metric-label">{{ t('Queued for the next survey run') }}</span>
-                {% if csi_queue_size is none %}
-                <span class="metric-value metric-empty" data-role="queue">-</span>
-                <span class="metric-hint" data-role="queue-hint">{{ csi_queue_hint }}</span>
-                {% else %}
-                <span class="metric-value" data-role="queue">{{ csi_queue_size }}</span>
-                <span class="metric-hint" data-role="queue-hint">{{ csi_queue_hint }}</span>
-                {% endif %}
+            <div class="survey-scale">
+                <span>{{ t('today') }}</span>
+                <span>+{{ csi_track_horizon }} {{ t('days') }}</span>
             </div>
-            <div class="metric">
-                <span class="metric-label">{{ t('Surveys per person per year') }}</span>
-                <span class="metric-value"><span class="metric-approx">≈</span><span data-role="per-year">{{ csi_per_year }}</span></span>
-            </div>
-            <div class="metric">
-                <span class="metric-label">{{ t('Responses collected') }}</span>
-                {% if csi_total_responses %}
-                <span class="metric-value">{{ csi_total_responses }}</span>
-                <span class="metric-hint">{{ t('average rating') }} {{ csi_avg_rating }}</span>
-                {% else %}
-                <span class="metric-value metric-empty">0</span>
-                <span class="metric-hint">{{ t('No responses yet') }}</span>
-                {% endif %}
-            </div>
-        </section>
+        </figure>
     </div>
-
-    <footer class="tuner-foot">
-        <p class="foot-note">{{ t('The queue is checked daily, so the new interval takes effect within a day.') }}</p>
-        <button type="submit" class="btn btn-primary">{{ t('Save interval') }}</button>
-    </footer>
 </form>
 
 <script>
@@ -146,8 +134,8 @@
     var slider = document.getElementById('csi_interval_slider');
     var rail = form.querySelector('[data-role="rail"]');
     var horizon = parseInt(form.dataset.horizon, 10);
-    var min = parseInt(field.min, 10);
-    var max = parseInt(field.max, 10);
+    var max = Number(field.max);
+    var stops = Number(slider.max);
     var timer = null;
 
     // Ползунок появляется только при живом JS: без него он ничего не делает,
@@ -156,28 +144,23 @@
     slider.removeAttribute('tabindex');
     form.classList.add('tuner-live');
     slider.value = daysToPosition(parseInt(field.value, 10));
-
-    function clamp(value) {
-        if (isNaN(value)) return null;
-        return Math.min(max, Math.max(min, value));
-    }
+    slider.setAttribute('aria-valuetext', field.value + ' ' + form.querySelector('[data-role="unit"]').textContent);
 
     // Ход ползунка ↔ дни. Логарифм даёт точность там, где решение принимают
     // (неделя против двух), и грубость там, где она безразлична (полгода
     // против года).
-    var STOPS = 1000;
     function positionToDays(position) {
-        return clamp(Math.round(Math.pow(max, position / STOPS)));
+        return Math.round(Math.pow(max, position / stops));
     }
     function daysToPosition(days) {
-        return Math.round(Math.log(days) / Math.log(max) * STOPS);
+        return Math.round(Math.log(days) / Math.log(max) * stops);
     }
 
     function drawTicks(offsets) {
         rail.innerHTML = '';
-        offsets.forEach(function (offset, index) {
+        offsets.forEach(function (offset) {
             var tick = document.createElement('i');
-            tick.className = index === 0 ? 'tick tick-now' : 'tick';
+            tick.className = 'tick';
             tick.style.left = (offset / horizon * 100).toFixed(3) + '%';
             rail.appendChild(tick);
         });
@@ -208,11 +191,19 @@
 
     function requestPreview(days, immediate) {
         clearTimeout(timer);
+        slider.setAttribute('aria-valuetext', String(days));
+        form.querySelector('[data-role="queue"]').textContent = '…';
+        form.querySelector('[data-role="queue-hint"]').textContent = '';
         timer = setTimeout(function () {
             fetch('/api/csi/preview?days=' + days, { credentials: 'same-origin' })
-                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (response) {
+                    if (!response.ok) throw new Error();
+                    return response.json();
+                })
                 .then(function (data) {
-                    if (!data || parseInt(field.value, 10) !== data.days) return;
+                    if (field.valueAsNumber !== days) return;
+                    if (data.days !== days) throw new Error();
+                    slider.setAttribute('aria-valuetext', data.days + ' ' + data.unit);
                     form.dataset.zone = data.zone;
                     form.querySelector('[data-role="zone-tag"]').textContent = data.zone_label;
                     form.querySelector('[data-role="cadence"]').textContent = data.cadence;
@@ -222,7 +213,13 @@
                     queue.textContent = data.queue_size === null ? '-' : data.queue_size;
                     form.querySelector('[data-role="queue-hint"]').textContent = data.queue_hint;
                 })
-                .catch(function () { /* прочерк лучше выдуманного числа */ });
+                .catch(function () {
+                    if (field.valueAsNumber !== days) return;
+                    form.dataset.zone = '';
+                    ['queue', 'per-year', 'cadence', 'zone-tag', 'unit'].forEach(function (role) {
+                        form.querySelector('[data-role="' + role + '"]').textContent = '–';
+                    });
+                });
         }, immediate ? 0 : 180);
     }
 
@@ -237,8 +234,7 @@
     });
 
     field.addEventListener('input', function () {
-        var days = clamp(parseInt(field.value, 10));
-        if (days !== null) refresh(days);
+        if (field.validity.valid) refresh(field.valueAsNumber);
     });
 
     form.querySelectorAll('.preset').forEach(function (preset) {

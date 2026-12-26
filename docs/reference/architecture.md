@@ -120,7 +120,7 @@ The copy is deliberately not restored from the original automatically: the file 
 
 The separate `web/` process uses FastAPI, Jinja2, and Uvicorn. It has sign-in, dashboard, user list and detail, and settings pages. Credentials are checked against environment settings with PBKDF2 password hashing and timing-safe comparison; sessions are signed with `WEB_SECRET_KEY`. The WebUI opens in English and offers a Russian language switch.
 
-The dashboard shows users, retention, CSI/NPS, and Chart.js charts. `/api/summary` provides JSON metrics. The CSI interval form is the state-changing page; its session cookie uses `SameSite=lax`. `WEB_PORT` defaults to 8080.
+The [Prism overview and comparison](../decisions/adr-003-prism-webui.md) show per-platform requests, unique requesters and confirmed Telegram deliveries. Jinja2 renders the SVG artwork and charts using local assets. Analytics covers audience, retention, CSI and popular videos. The authenticated `/api/summary` endpoint provides JSON metrics. The Manage menu opens users, feedback, API keys and settings. Administrative forms use CSRF tokens. `WEB_PORT` defaults to 8080.
 
 ## HTTP API
 

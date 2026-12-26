@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% from "_shared.html" import media_url with context %}
+{% block title %}{{ t('Analytics') }}{% endblock %}
+{% macro facts(pairs) %}
+<dl class="facts">
+    {% for label, value in pairs %}<div><dt>{{ t(label) }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+</dl>
+{% endmacro %}
+{% macro bars(title, rows, key, suffix='') %}
+{% set peak = rows | map(attribute=key) | max | default(0) %}
+<figure>
+    <figcaption>{{ t(title) }}</figcaption>
+    <div class="daily-bars">
+        {% for item in rows %}
+        <span tabindex="0" aria-label="{{ item.day }} · {{ item[key] }}{{ suffix }}" style="--height: {{ 100 * item[key] / peak if peak else 0 }}%"></span>
+        {% else %}<p class="empty">{{ t('No data') }}</p>{% endfor %}
+    </div>
+    {% if rows %}<div class="endpoints"><span>{{ rows[0].day }}</span><span>{{ rows[-1].day }}</span></div>{% endif %}
+</figure>
+{% endmacro %}
+{% block content %}
+<div class="page-header">
+    <h1>{{ t('Analytics') }}</h1>
+    <nav class="jump"><a href="#audience">{{ t('Audience') }}</a><a href="#retention">{{ t('Retention and churn') }}</a><a href="#ratings">CSI</a><a href="#popular">{{ t('Popular videos (top 10)') }}</a></nav>
+</div>
+<section id="audience" class="report-section columns">
+    <div>
+        <h2>{{ t('Audience') }}</h2>
+        <table class="data">
+            <thead><tr><th>{{ t('Period') }}</th><th>{{ t('New users') }}</th><th>{{ t('Active users') }}</th></tr></thead>
+            <tbody>
+            {% for label, new, active in [('24 hours',new_users_today,active_today),('7 days',new_users_7d,active_7d),('30 days',new_users_30d,active_30d)] %}
+            <tr><th scope="row">{{ t(label) }}</th><td>{{ new }}</td><td>{{ active }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div>
+        <h2>{{ t('All time') }}</h2>
+        {{ facts([('Users',total_users),('Download requests',total_downloads),('Confirmed deliveries',total_deliveries)]) }}
+        <p class="subtitle">{{ t('Tracked since the bot update') }}</p>
+    </div>
+    <div>
+        <h2>{{ t('Product metrics') }}</h2>
+        {{ facts([('Average requests per user',avg_downloads),('Repeat users',repeat_rate ~ '%'),('Engagement (DAU/MAU)',engagement ~ '%')]) }}
+    </div>
+</section>
+<section class="report-section">
+    <h2>{{ t('Daily activity') }} · {{ t('30 days') }} UTC</h2>
+    <div class="columns">
+        {{ bars('Requests per day', downloads_per_day, 'cnt') }}
+        {{ bars('New users per day', new_users_per_day, 'cnt') }}
+        {{ bars('Engagement (DAU/MAU) by day', engagement_per_day, 'stickiness', '%') }}
+    </div>
+</section>
+<section class="report-section pair">
+    <div>
+        <h2>{{ t('Reach') }}</h2>
+        <p class="subtitle">{{ t('Users who made a request') }}</p>
+        {% for site, stats in platform_conversion.items() %}
+        <div class="meter-row">
+            <span>{{ site }}</span>
+            <meter class="site-{{ site }}" min="0" max="100" value="{{ stats.pct_users }}">{{ stats.pct_users }}%</meter>
+            <b>{{ stats.users }}</b><span>{{ stats.pct_users }}%</span>
+        </div>
+        {% else %}<p class="empty">{{ t('No data') }}</p>{% endfor %}
+    </div>
+    <div id="retention">
+        <h2>{{ t('Retention and churn') }}</h2>
+        {{ facts([('D3 retention',retention_3 ~ '%'),('D7 retention',retention_7 ~ '%'),('D30 retention',retention_30 ~ '%'),('30-day churn',churn_30 ~ '%')]) }}
+    </div>
+</section>
+{% if cohorts %}
+<section class="report-section">
+    <h2>{{ t('Weekly cohort retention') }}</h2>
+    <div class="scrollable" tabindex="0" role="region" aria-label="{{ t('Cohort → Return week') }}">
+        <table class="data heat">
+            <thead><tr><th>{{ t('Cohort') }}</th><th>{{ t('Size') }}</th>{% for i in range(9) %}<th>W{{ i }}</th>{% endfor %}</tr></thead>
+            <tbody>
+            {% for c in cohorts %}
+            <tr><th scope="row">{{ c.cohort_week }}</th><td>{{ c.cohort_size }}</td>
+                {% for i in range(9) %}
+                {% set value = c['w' ~ i] %}
+                <td style="background:rgb(255 104 31 / {{ value / 240 }})">{{ value }}%</td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+<section id="ratings" class="report-section pair">
+    <div>
+        <h2>{{ t('CSI (Satisfaction)') }}</h2>
+        {{ facts([('Average rating',csi.avg_rating),('Total responses',csi.total_responses),('Low ratings (<7)',low_ratings)]) }}
+        <h3>{{ t('Rating distribution') }}</h3>
+        <div class="votes">
+            {% for rating in range(11) %}
+            {% set count = csi.distribution.get(rating, 0) %}
+            <div><b>{{ count }}</b><i style="height: {{ count * 90 / (csi.distribution.values()|max or 1) }}px"></i>{{ rating }}</div>
+            {% endfor %}
+        </div>
+    </div>
+    <div>
+        <h2>{{ t('Latest comments on ratings below 7') }}</h2>
+        {% for entry in csi.recent_low_feedback %}
+        <article class="comment">
+            <a class="text-link" href="/users/{{ entry.user_id }}">{{ entry.user_id }} ↗</a>
+            <span class="subtitle"> · {{ entry.rating }}/10 · {{ entry.created_at[:10] }}</span>
+            <p class="message">{{ entry.feedback }}</p>
+        </article>
+        {% else %}<p class="empty">{{ t('No low-rated feedback') }}</p>{% endfor %}
+    </div>
+</section>
+<section id="popular" class="report-section">
+    <h2>{{ t('Popular videos (top 10)') }}</h2>
+    {% for v in popular_videos %}
+    <div class="popular-row"><span>{{ loop.index }}</span><div>{{ media_url(v.url) }}</div><span>{{ v.platform or '—' }}</span><b>{{ v.cnt }} {{ t('Requests')|lower }}</b></div>
+    {% else %}<p class="empty">{{ t('No data') }}</p>{% endfor %}
+</section>
+{% endblock %}

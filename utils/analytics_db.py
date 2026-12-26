@@ -743,12 +743,18 @@ def set_feedback_status(feedback_id: int, status: str) -> None:
             raise LookupError("Feedback not found")
 
 
-def get_all_users(limit: int = 100, offset: int = 0) -> list[dict]:
+def get_all_users(
+    limit: int = 100, offset: int = 0, *, search: str = "", blocked: bool | None = None,
+) -> list[dict]:
+    """Фильтрует до пагинации и считает события только для видимых профилей."""
     with _cursor_read() as cur:
         cur.execute(
             """
             WITH page AS (
-                SELECT * FROM users ORDER BY last_seen DESC LIMIT ? OFFSET ?
+                SELECT * FROM users
+                WHERE (? IS NULL OR is_blocked = ?)
+                  AND (? = '' OR CAST(user_id AS TEXT) = ? OR instr(lower(username), lower(?)) > 0)
+                ORDER BY last_seen DESC, user_id DESC LIMIT ? OFFSET ?
             )
             SELECT u.user_id, u.username, u.first_name, u.last_name,
                    u.language_code, u.first_seen, u.last_seen,
@@ -758,9 +764,9 @@ def get_all_users(limit: int = 100, offset: int = 0) -> list[dict]:
             FROM page u
             LEFT JOIN events e ON e.user_id = u.user_id
             GROUP BY u.user_id
-            ORDER BY u.last_seen DESC
+            ORDER BY u.last_seen DESC, u.user_id DESC
             """,
-            (limit, offset),
+            (blocked, blocked, search, search, search, limit, offset),
         )
         return [dict(row) for row in cur.fetchall()]
 
@@ -957,6 +963,78 @@ def platform_conversion() -> dict[str, dict]:
                 "pct_users": round(row["users"] / total * 100, 1),
             }
         return result
+
+
+def prism_summary(period: str) -> dict:
+    """Запросы и доставки в часовых или суточных интервалах UTC из одного снимка."""
+    now = datetime.now(UTC)
+    if period == "day":
+        size, step, label, prefix = 24, timedelta(hours=1), "%H:00", 13
+        last = now.replace(minute=0, second=0, microsecond=0)
+    elif period in ("week", "month"):
+        size = 7 if period == "week" else 30
+        step, label, prefix = timedelta(days=1), "%d.%m", 10
+        last = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    else:
+        raise ValueError(f"Неизвестный период Prism: {period}")
+
+    start = last - (size - 1) * step
+    slots = [start + i * step for i in range(size)]
+    # Ключи YYYY-MM-DD или YYYY-MM-DDTHH соответствуют UTC-меткам track_event.
+    indices = {slot.isoformat()[:prefix]: i for i, slot in enumerate(slots)}
+    platforms = {
+        key: {
+            "id": key, "deliveries": 0, "previous": 0,
+            "requests": 0, "users": 0, "buckets": [0] * size,
+        }
+        for key in ("youtube", "tiktok", "instagram", "vk", "rutube", "x")
+    }
+
+    bounds = (start.isoformat(), now.isoformat())
+    with _cursor_read() as cur:
+        cur.execute("BEGIN")
+        try:
+            cur.execute("""
+                SELECT platform, substr(ts, 1, ?) AS slot, COUNT(*) AS n
+                FROM events WHERE event = 'delivery' AND ts BETWEEN ? AND ?
+                GROUP BY platform, slot
+            """, (prefix, (start - size * step).isoformat(), now.isoformat()))
+            for row in cur:
+                platform = platforms.get(row["platform"])
+                if platform is None:
+                    continue
+                index = indices.get(row["slot"])
+                if index is None:
+                    platform["previous"] += row["n"]
+                else:
+                    platform["deliveries"] += row["n"]
+                    platform["buckets"][index] = row["n"]
+
+            cur.execute("""
+                SELECT platform, COUNT(*) AS requests, COUNT(DISTINCT user_id) AS users
+                FROM events WHERE event = 'download' AND ts BETWEEN ? AND ?
+                GROUP BY platform
+            """, bounds)
+            for row in cur:
+                if row["platform"] in platforms:
+                    platforms[row["platform"]].update(requests=row["requests"], users=row["users"])
+
+            cur.execute("""
+                SELECT COUNT(DISTINCT user_id)
+                FROM events WHERE event = 'download' AND ts BETWEEN ? AND ?
+            """, bounds)
+            users = cur.fetchone()[0]
+        finally:
+            cur.execute("ROLLBACK")
+
+    return {
+        "period": period,
+        "labels": [slot.strftime(label) for slot in slots],
+        "start": start.date().isoformat(),
+        "end": now.date().isoformat(),
+        "platforms": list(platforms.values()),
+        "users": users,
+    }
 
 
 def dashboard_summary() -> dict:

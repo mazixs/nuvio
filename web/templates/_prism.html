@@ -1,0 +1,148 @@
+{% set names = {'youtube': 'YouTube', 'tiktok': 'TikTok', 'instagram': 'Instagram', 'vk': t('VK Video'), 'rutube': 'Rutube', 'x': 'X'} %}
+{% set periods = {'day': t('24 hours'), 'week': t('7 days'), 'month': t('30 days')} %}
+{% set comparisons = {'day': t('vs. previous 24 hours'), 'week': t('vs. previous 7 days'), 'month': t('vs. previous 30 days')} %}
+{% set total = prism.platforms | sum(attribute='deliveries') %}
+{% set selected = (prism.platforms | selectattr('id', 'equalto', platform) | first | default(none)) if view == 'overview' else none %}
+{% set series = [selected] if selected else prism.platforms %}
+{% set delivered = series | sum(attribute='deliveries') %}
+{% set previous = series | sum(attribute='previous') %}
+{% set heading = t('Comparison') if view == 'compare' else t('Platform overview') %}
+
+{% macro number(n) -%}
+    {{ '{:,}'.format(n) | replace(',', ' ' if language == 'ru' else ',') }}
+{%- endmacro %}
+{% macro percent(value) -%}
+    {{ ('%.1f' | format(value)) | replace('.', ',' if language == 'ru' else '.') }}%
+{%- endmacro %}
+{% macro platform_link(key) -%}
+    /?period={{ prism.period | urlencode }}{% if not selected or selected.id != key %}&amp;platform={{ key | urlencode }}{% endif %}
+{%- endmacro %}
+
+<section class="prism" aria-labelledby="prism-title">
+    <div class="top">
+        <h1 id="prism-title">{{ heading }}</h1>
+        <div class="date">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="4"/>
+                <path d="M3 10h18M8 3v4m8-4v4"/>
+            </svg>
+            <span class="dates"><time datetime="{{ prism.start }}">{{ prism.start }}</time> – <time datetime="{{ prism.end }}">{{ prism.end }}</time> UTC</span>
+            <div class="period" role="group" aria-label="{{ t('Period') }}">
+                {% for code, label in periods.items() %}
+                <a href="/?period={{ code }}&amp;view={{ view | urlencode }}{% if selected %}&amp;platform={{ selected.id | urlencode }}{% endif %}"
+                   {% if code == prism.period %}aria-current="page"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {% if view == 'overview' %}
+    <div class="scene">
+        <div class="stats">
+            <div class="eyebrow">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3v12m-5-5 5 5 5-5M3 15v3a3 3 0 003 3h12a3 3 0 003-3v-3"/>
+                </svg>
+                {{ t('Delivered') }}{% if selected %} · {{ names[selected.id] }}{% endif %}
+            </div>
+            <div class="big">{{ number(delivered) }}</div>
+            <div class="micro">
+                {% if previous > 0 %}
+                <span class="change {{ 'up' if delivered > previous else 'down' if delivered < previous else '' }}">
+                    {% if delivered != previous %}
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 18L18 5M6 5h12v12"/>
+                    </svg>
+                    {% endif %}
+                    {{ percent((delivered - previous) * 100 / previous) }}
+                </span>
+                {% else %}
+                <span class="change">—</span>
+                {% endif %}
+                {{ comparisons[prism.period] }}
+            </div>
+            <div class="piece">
+                <div><b>{{ number(series | sum(attribute='requests')) }}</b><small>{{ t('Requests') }}</small></div>
+                <div><b>{{ number(selected.users if selected else prism.users) }}</b><small>{{ t('Users') }}</small></div>
+            </div>
+            {% if selected %}
+            <a class="back" href="{{ platform_link(selected.id) }}">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M9 6l-6 6 6 6"/></svg>
+                {{ t('All platforms') }}
+            </a>
+            {% endif %}
+        </div>
+        {% include '_glass.svg' %}
+        <div class="list">
+            {% for item in prism.platforms %}
+            <a data-source="{{ item.id }}" href="{{ platform_link(item.id) }}"
+               class="info{% if selected and selected != item %} fade{% endif %}" {% if selected == item %}aria-current="page"{% endif %}>
+                <i></i>{{ names[item.id] }}<b>{{ number(item.deliveries) }}</b>
+                <small>{{ percent(item.deliveries * 100 / total) if total else '—' }}</small>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div id="detail">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">{{ t('Platform') }}</th>
+                    <th scope="col">{{ t('Requests') }}</th>
+                    <th scope="col">{{ t('Users') }}</th>
+                    <th scope="col">{{ t('Delivered') }}</th>
+                    <th scope="col">{{ t('Delivery share') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in prism.platforms %}
+                <tr>
+                    <th scope="row">
+                        <a data-source="{{ item.id }}" href="{{ platform_link(item.id) }}"><i></i>{{ names[item.id] }}</a>
+                    </th>
+                    <td>{{ number(item.requests) }}</td>
+                    <td>{{ number(item.users) }}</td>
+                    <td>{{ number(item.deliveries) }}</td>
+                    <td>{{ percent(item.deliveries * 100 / total) if total else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="foot">
+        <div class="row">
+            <h2>{{ t('Deliveries over time') }}</h2>
+            <span id="caption" aria-live="polite">{{ names[selected.id] if selected else t('All platforms') }}</span>
+        </div>
+        {% if delivered and prism.labels %}
+        {% set counts = [] %}
+        {% for label in prism.labels %}
+            {% set _ = counts.append(series | map(attribute='buckets') | sum(attribute=loop.index0)) %}
+        {% endfor %}
+        {% set peak = counts | max %}
+        <div id="hist">
+            {% for label in prism.labels %}
+            {% set index = loop.index0 %}
+            <button type="button" aria-label="{{ label }} UTC · {{ number(counts[index]) }}" aria-pressed="false"
+                    style="--position: {{ 100 * index / (loop.length - 1) if loop.length > 1 else 50 }}%">
+                {% for item in series if item.buckets[index] %}
+                <i data-source="{{ item.id }}" style="height: {{ 90 * item.buckets[index] / peak }}%"></i>
+                {% endfor %}
+            </button>
+            {% endfor %}
+        </div>
+        <div id="axis" aria-hidden="true">
+            {% for label in prism.labels %}
+            {% if loop.first or loop.last or loop.length <= 7 or loop.index0 % 6 == 0 %}
+            <span style="left: {{ (loop.index0 + 0.5) * 100 / loop.length }}%">{{ label }}</span>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">{{ t('No deliveries in this period') }}</p>
+        {% endif %}
+    </div>
+</section>

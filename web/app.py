@@ -9,8 +9,10 @@ import hashlib
 import secrets
 import time
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlencode
 
 import httpx
 from contextlib import asynccontextmanager
@@ -32,6 +34,7 @@ from utils.analytics_db import (  # noqa: E402
     close_connection,
     init_db,
     dashboard_summary,
+    prism_summary,
     get_all_users,
     get_csi_interval_days,
     get_csi_metrics,
@@ -251,6 +254,7 @@ def _render(request: Request, template: str, context: dict):
             **context,
             "language": language,
             "csrf_token": csrf_token,
+            "return_path": request.url.path + (f"?{request.url.query}" if request.url.query else ""),
             "t": lambda message, **values: translate(language, message, **values),
         },
     )
@@ -315,14 +319,11 @@ async def set_language(request: Request, language: str, next: str = "/"):
     if language not in {"en", "ru"}:
         raise HTTPException(status_code=404, detail="Language not found")
     request.session["language"] = language
-    destination = (
-        next
-        if (
-            next in {"/", "/login", "/users", "/settings", "/feedback", "/api-keys"}
-            or (next.startswith("/users/") and next.removeprefix("/users/").isdigit())
-        )
-        else "/"
+    path = next.partition("?")[0]
+    allowed = path in {"/", "/login", "/users", "/settings", "/feedback", "/api-keys"} or (
+        path.startswith("/users/") and path.removeprefix("/users/").isdigit()
     )
+    destination = next if allowed else "/"
     return RedirectResponse(destination, status_code=303)
 
 
@@ -395,24 +396,57 @@ async def logout(request: Request):
 
 
 @app.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request, _=Depends(require_auth)):
-    data = await run_db(dashboard_summary)
-    return _render(request, "dashboard.html", data)
+async def dashboard(
+    request: Request,
+    period: Literal["day", "week", "month"] = "week",
+    view: Literal["overview", "compare", "analytics"] = "overview",
+    platform: str = "",
+    _=Depends(require_auth),
+):
+    if view == "analytics":
+        data = await run_db(dashboard_summary)
+        # У трёх графиков одна шкала, в том числе в дни без событий.
+        today = datetime.now(timezone.utc).date()
+        days = [(today - timedelta(days=i)).isoformat() for i in reversed(range(30))]
+        for key in ("downloads_per_day", "new_users_per_day", "engagement_per_day"):
+            points = {row["day"]: row for row in data[key]}
+            data[key] = [points.get(day, {"day": day, "cnt": 0, "stickiness": 0}) for day in days]
+        data["low_ratings"] = sum(
+            count for rating, count in data["csi"]["distribution"].items() if rating < 7
+        )
+        return _render(request, "analytics.html", {**data, "view": view, "period": period})
+
+    prism = await run_db(prism_summary, period)
+    if platform not in {row["id"] for row in prism["platforms"]} or view == "compare":
+        platform = ""
+    return _render(request, "dashboard.html", {
+        "prism": prism, "view": view, "period": period, "platform": platform,
+    })
 
 
 @app.get("/users", response_class=HTMLResponse)
-async def users_list(request: Request, page: int = 1, _=Depends(require_auth)):
+async def users_list(
+    request: Request, page: int = 1, q: str = "",
+    access: Literal["all", "allowed", "blocked"] = "all", _=Depends(require_auth),
+):
     page = max(1, page)
     per_page = 50
     offset = (page - 1) * per_page
-    users = await run_db(get_all_users, limit=per_page, offset=offset)
+    query = q.strip()[:128]
+    users = await run_db(
+        get_all_users, limit=per_page + 1, offset=offset, search=query.removeprefix("@"),
+        blocked=None if access == "all" else access == "blocked",
+    )
     return _render(
         request,
         "users.html",
         {
-            "users": users,
+            "users": users[:per_page],
+            "query": query,
+            "access": access,
+            "filters": urlencode({"q": query, "access": access}),
             "page": page,
-            "has_next": len(users) == per_page,
+            "has_next": len(users) > per_page,
         },
     )
 
@@ -460,15 +494,16 @@ async def feedback_list(request: Request, status: str = "open", page: int = 1, _
     if status not in {"open", "closed", "all"}:
         raise HTTPException(422, detail=translate(_language(request), "Invalid feedback status"))
     page = max(page, 1)
-    entries = await run_db(get_feedback, limit=50, offset=(page - 1) * 50, status=status)
+    entries = await run_db(get_feedback, limit=51, offset=(page - 1) * 50, status=status)
     return _render(request, "feedback.html", {
-        "feedback": entries, "status": status, "page": page, "has_next": len(entries) == 50,
+        "feedback": entries[:50], "status": status, "page": page, "has_next": len(entries) > 50,
     })
 
 
 @app.post("/feedback/{feedback_id}/status")
 async def feedback_status_submit(
     request: Request, feedback_id: int, status: str = Form(...),
+    current: Literal["open", "closed", "all"] = Form("open"), page: int = Form(1, ge=1),
     csrf_token: str = Form(""), _=Depends(require_auth),
 ):
     _require_csrf(request, csrf_token)
@@ -478,7 +513,7 @@ async def feedback_status_submit(
         raise HTTPException(422, detail=translate(_language(request), "Invalid feedback status")) from error
     except LookupError as error:
         raise HTTPException(404, detail=translate(_language(request), "Feedback not found")) from error
-    return RedirectResponse("/feedback", status_code=303)
+    return RedirectResponse(f"/feedback?status={current}&page={page}", status_code=303)
 
 
 # ── Настройки ───────────────────────────────────────────────────
