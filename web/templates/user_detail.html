@@ -1,183 +1,81 @@
 {% extends "base.html" %}
+{% from "_shared.html" import media_url, person, access_label with context %}
 {% block title %}{{ t('User') }} {{ user.user_id }}{% endblock %}
-{% block nav_users %}active{% endblock %}
 {% block content %}
-
-<a href="/users" class="btn btn-back">{{ t('Back to users') }}</a>
-
 <div class="page-header">
-    <div>
-        <h1>{{ t('User') }} {{ user.user_id }}</h1>
-        <p class="subtitle">{{ user.username or t('No username') }}</p>
-    </div>
+    <h1>{{ t('Profile') }}</h1>
+    <a class="text-link" href="/users">← {{ t('Back to users') }}</a>
 </div>
-
-<!-- Profile -->
-<div class="stats-divider">
-    <span class="label">{{ t('Profile') }}</span>
-    <div class="line"></div>
-</div>
-
-<div class="cards-grid">
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Handle') }}</div>
-        <div class="card-value small">{{ user.username or '-' }}</div>
-    </div>
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Name') }}</div>
-        <div class="card-value small">{{ user.first_name or '' }} {{ user.last_name or '' }}</div>
-    </div>
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Language') }}</div>
-        <div class="card-value small">{{ user.language_code or '-' }}</div>
-    </div>
-    <div class="card animate-in">
-        <div class="card-label">{{ t('First visit') }}</div>
-        <div class="card-value small">{{ user.first_seen[:10] }}</div>
-    </div>
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Last visit') }}</div>
-        <div class="card-value small">{{ user.last_seen[:10] }}</div>
-    </div>
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Download requests') }}</div>
-        <div class="card-value">{{ user.total_downloads }}</div>
-    </div>
-</div>
-
-<!-- Activity Stats -->
-<section class="moderation-section" aria-labelledby="access-heading">
-    <h2 id="access-heading">{{ t('Bot access') }}</h2>
-    {% if saved %}<p class="alert" role="status">{{ t('Access updated. New requests use this setting immediately.') }}</p>{% endif %}
-    {% if is_protected %}
-    <p>{{ t('Administrator accounts cannot be blocked') }}</p>
-    {% elif user.is_blocked %}
-    <p><span class="badge badge-danger">{{ t('Blocked') }}</span> {{ t('New requests, feedback and surveys are disabled.') }}</p>
-    {% if user.block_reason %}<p class="feedback-text">{{ user.block_reason }}</p>{% endif %}
-    <form action="/users/{{ user.user_id }}/access" method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="action" value="unblock">
-        <button class="btn" type="submit">{{ t('Unblock user') }}</button>
-    </form>
-    {% else %}
-    <p>{{ t('Allowed') }}. {{ t('Blocking keeps the profile and history. A Telegram request already in flight may still finish.') }}</p>
-    <form action="/users/{{ user.user_id }}/access" method="post" class="moderation-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="action" value="block">
-        <div class="form-group">
-            <label for="block-reason">{{ t('Internal reason (optional)') }}</label>
-            <textarea id="block-reason" name="reason" maxlength="500" rows="2" aria-describedby="block-reason-hint"></textarea>
-            <p class="subtitle" id="block-reason-hint">{{ t('Only administrators see this reason.') }}</p>
-        </div>
-        <button class="btn btn-danger" type="submit">{{ t('Block user') }}</button>
-    </form>
-    {% endif %}
-</section>
-
-{% if feedback %}
-<section class="moderation-section" aria-labelledby="user-feedback-heading">
-    <h2 id="user-feedback-heading">{{ t('Recent feedback') }}</h2>
-    {% for entry in feedback %}
-    <article class="feedback-entry">
-        <p class="subtitle">#{{ entry.id }} · {{ entry.created_at[:19] }} · {{ t('Open') if entry.status == 'open' else t('Closed') }}</p>
-        {% if entry.error_code %}<code>{{ entry.error_code }}</code>{% endif %}
-        <p class="feedback-text">{{ entry.text }}</p>
-    </article>
-    {% endfor %}
-    <a href="/feedback" class="btn">{{ t('View all feedback') }}</a>
-</section>
-{% endif %}
-
-<div class="stats-divider">
-    <span class="label">{{ t('Activity stats') }}</span>
-    <div class="line"></div>
-</div>
-
-<div class="cards-grid">
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Total events') }}</div>
-        <div class="card-value">{{ user.recent_events | length }}</div>
-    </div>
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Days since first visit') }}</div>
-        <div class="card-value small">{{ user.first_seen[:10] }}</div>
-    </div>
-    {% if user.downloads_by_platform %}
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Platforms') }}</div>
-        <div class="card-value">{{ user.downloads_by_platform | length }}</div>
-    </div>
-    {% endif %}
-    {% if user.total_downloads > 0 and user.downloads_by_platform %}
-    <div class="card animate-in">
-        <div class="card-label">{{ t('Top platform') }}</div>
-        {% set top_platform = user.downloads_by_platform | dictsort(by='value', reverse=true) | first %}
-        <div class="card-value small">
-            <span class="badge badge-{{ top_platform[0] }}"><span class="badge-dot"></span>{{ top_platform[0] }}</span>
-        </div>
-    </div>
-    {% endif %}
-</div>
-
-{% if user.downloads_by_platform %}
-<div class="stats-divider">
-    <span class="label">{{ t('Requests by platform') }}</span>
-    <div class="line"></div>
-</div>
-
-<div class="chart-box animate-in" style="margin-bottom: 2rem;">
-    {% for platform, count in user.downloads_by_platform.items() %}
-    <div class="conversion-bar">
-        <div class="bar-label">{{ platform }}</div>
-        <div class="bar-track">
-            {% set pct = (count / user.total_downloads * 100) | round(1) if user.total_downloads > 0 else 0 %}
-            <div class="bar-fill" style="width: {{ pct }}%; background: {{ 'var(--youtube)' if platform == 'youtube' else ('var(--tiktok)' if platform == 'tiktok' else ('var(--instagram)' if platform == 'instagram' else 'var(--primary)')) }};">
-                {{ count }}
-            </div>
-        </div>
-        <div class="bar-stats">{{ pct }}%</div>
-    </div>
-    {% endfor %}
-</div>
-{% endif %}
-
-<div class="stats-divider">
-    <span class="label">{{ t('Recent activity (50 events)') }}</span>
-    <div class="line"></div>
-</div>
-
-<div class="table-wrapper animate-in">
-    <table class="table">
-        <thead>
-            <tr>
-                <th>{{ t('Time') }}</th>
-                <th>{{ t('Event') }}</th>
-                <th>{{ t('Platform') }}</th>
-                <th>URL</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for e in user.recent_events %}
-            <tr>
-                <td>{{ e.ts[:19] }}</td>
-                <td><span class="badge">{{ e.event }}</span></td>
-                <td>
-                    {% if e.platform %}
-                    <span class="badge badge-{{ e.platform }}"><span class="badge-dot"></span>{{ e.platform }}</span>
-                    {% else %}-{% endif %}
-                </td>
-                <td class="url-cell">
-                    {% if e.url %}
-                    <a href="{{ e.url }}" target="_blank" rel="noopener">{{ e.url[:50] }}{% if e.url|length > 50 %}...{% endif %}</a>
-                    {% else %}-{% endif %}
-                </td>
-            </tr>
-            {% endfor %}
-            {% if not user.recent_events %}
-            <tr><td colspan="4" class="empty">{{ t('No events') }}</td></tr>
+<div class="profile-layout">
+    <aside>
+        {{ person(user) }}
+        <dl class="facts">
+            <div><dt>{{ t('Language') }}</dt><dd>{{ user.language_code or '—' }}</dd></div>
+            <div><dt>{{ t('First visit') }}</dt><dd>{{ user.first_seen[:10] }}</dd></div>
+            <div><dt>{{ t('Last visit') }}</dt><dd>{{ user.last_seen[:10] }}</dd></div>
+            <div><dt>{{ t('Access') }}</dt><dd>{{ access_label(user.is_blocked) }}</dd></div>
+        </dl>
+        <section class="access-form">
+            <h2>{{ t('Bot access') }}</h2>
+            {% if saved %}<p class="notice" role="status">{{ t('Access updated. New requests use this setting immediately.') }}</p>{% endif %}
+            {% if is_protected %}
+            <p>{{ t('Administrator accounts cannot be blocked') }}</p>
+            {% elif user.is_blocked %}
+            <p>{{ t('New requests, feedback and surveys are disabled.') }}</p>
+            {% if user.block_reason %}<p class="message">{{ user.block_reason }}</p>{% endif %}
+            <form action="/users/{{ user.user_id }}/access" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="unblock">
+                <button class="btn" type="submit">{{ t('Unblock user') }}</button>
+            </form>
+            {% else %}
+            <details>
+                <summary>{{ t('Block user') }}</summary>
+                <p>{{ t('Blocking keeps the profile and history. A Telegram request already in flight may still finish.') }}</p>
+                <form action="/users/{{ user.user_id }}/access" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="block">
+                    <label for="reason">{{ t('Internal reason (optional)') }}</label>
+                    <textarea id="reason" name="reason" maxlength="500" rows="3" aria-describedby="reason-hint"></textarea>
+                    <p class="subtitle" id="reason-hint">{{ t('Only administrators see this reason.') }}</p>
+                    <button class="btn danger" type="submit">{{ t('Block user') }}</button>
+                </form>
+            </details>
             {% endif %}
-        </tbody>
-    </table>
+        </section>
+        {% if feedback %}
+        <section>
+            <h2>{{ t('Recent feedback') }}</h2>
+            {% for entry in feedback %}
+            <article class="comment">
+                <p class="subtitle">#{{ entry.id }} · {{ entry.created_at[:10] }} · {{ t('Open') if entry.status == 'open' else t('Closed') }}</p>
+                {% if entry.error_code %}<code>{{ entry.error_code }}</code>{% endif %}
+                <p class="message">{{ entry.text }}</p>
+            </article>
+            {% endfor %}
+            <a href="/feedback" class="text-link">{{ t('View all feedback') }} ↗</a>
+        </section>
+        {% endif %}
+    </aside>
+    <div>
+        <h2>{{ t('Requests by platform') }} · {{ user.total_downloads }}</h2>
+        {% for site, count in user.downloads_by_platform|dictsort(by='value', reverse=true) %}
+        <div class="meter-row">
+            <span>{{ site }}</span>
+            <meter class="site-{{ site }}" min="0" max="{{ user.total_downloads }}" value="{{ count }}">{{ count }}</meter>
+            <b>{{ count }}</b><span>{{ (count / user.total_downloads * 100)|round(1) }}%</span>
+        </div>
+        {% endfor %}
+        <section>
+            <h2>{{ t('Recent activity (50 events)') }}</h2>
+            {% for event in user.recent_events %}
+            <div class="event-row">
+                <time datetime="{{ event.ts }}">{{ event.ts[:19]|replace('T', ' ') }} UTC</time>
+                <span>{{ event.event }}{% if event.platform %} · {{ event.platform }}{% endif %}</span>
+                <div>{{ media_url(event.url) }}</div>
+            </div>
+            {% else %}<p class="empty">{{ t('No events') }}</p>{% endfor %}
+        </section>
+    </div>
 </div>
-
 {% endblock %}

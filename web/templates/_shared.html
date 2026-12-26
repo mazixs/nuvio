@@ -1,0 +1,31 @@
+{% macro media_url(url) -%}
+    {% if url and url.startswith(('https://', 'http://')) %}
+        <a class="media-url" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ url }}</a>
+    {% else %}
+        {{ url or '—' }}
+    {% endif %}
+{%- endmacro %}
+
+{% macro pagination(path, filters) %}
+    {% if page > 1 or has_next %}
+    <nav class="pagination" aria-label="{{ t('Page') }}">
+        {% if page > 1 %}<a class="btn secondary" href="{{ path }}?{{ filters }}&amp;page={{ page - 1 }}">{{ t('Previous') }}</a>{% endif %}
+        <span>{{ t('Page') }} {{ page }}</span>
+        {% if has_next %}<a class="btn secondary" href="{{ path }}?{{ filters }}&amp;page={{ page + 1 }}">{{ t('Next') }}</a>{% endif %}
+    </nav>
+    {% endif %}
+{% endmacro %}
+
+{% macro access_label(blocked) %}
+    <span class="access-state{% if blocked %} blocked{% endif %}">{{ t('Blocked') if blocked else t('Allowed') }}</span>
+{% endmacro %}
+
+{% macro person(u) %}
+    <div class="identity">
+        <span class="avatar" aria-hidden="true">{{ (u.first_name or u.username or u.user_id|string)[:1]|upper }}</span>
+        <div>
+            <strong>{{ ((u.first_name or '') ~ ' ' ~ (u.last_name or ''))|trim or u.username or t('User') }}</strong>
+            <div class="subtitle">{% if u.username %}@{{ u.username }} · {% endif %}{{ u.user_id }}</div>
+        </div>
+    </div>
+{% endmacro %}

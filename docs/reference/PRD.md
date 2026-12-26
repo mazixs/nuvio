@@ -178,16 +178,20 @@ The cache stores Telegram references, dimensions, timestamps, source aliases, an
 | Page | Purpose |
 |---|---|
 | **Login** | Username and password with fail2ban protection |
-| **Dashboard** | KPI cards, charts, and cohort analysis |
-| **Users** | User list with search and sorting |
+| **Overview** | Select a layer or platform name to filter delivery counts and charts |
+| **Compare** | Requests, unique requesters, deliveries and share of all deliveries by platform |
+| **Analytics** | Audience, retention, usage, ratings and popular videos |
+| **Users** | Find users by ID or handle and filter by access |
 | **User detail** | Profile, statistics, platform usage, and event history |
+| **Feedback** | Review, close and reopen reports |
+| **API keys** | Issue, rotate, expire and revoke API credentials |
+| **Settings** | Configure cache retention and the CSI survey interval |
 
 ### 5.2 Dashboard metrics
 
 **Users:**
 - Total number of users
-- New users today, in seven days, and in 30 days
-- Active users today, in seven days, and in 30 days
+- New and active users in the last 24 hours, seven days and 30 days
 - Download requests
 
 **Retention and churn:**
@@ -201,10 +205,10 @@ The cache stores Telegram references, dimensions, timestamps, source aliases, an
 
 ### 5.3 Charts
 
-- **Downloads per day** - bar chart (30 days)
-- **New users per day** - line chart with fill (30 days)
-- **DAU/MAU engagement** - daily DAU and stickiness chart
-- **Platform usage** - doughnut chart and user-reach bars
+- **Deliveries** - hourly or daily stacked bars for 24 hours, 7 days or 30 days in UTC, including the current partial bucket
+- **Requests, new users and DAU/MAU** - daily bars for 30 UTC dates
+- **Platform reach** - share of registered users who requested media from each platform
+- **CSI** - rating distribution from 0 to 10 and the latest ten comments on ratings below 7
 
 ### 5.4 Cohort analysis
 

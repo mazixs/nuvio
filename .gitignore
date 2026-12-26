@@ -142,6 +142,7 @@ config_prod.py
 *.jpeg
 *.png
 !docs/screenshots/*.png
+!docs/guides/images/prism-*.png
 *.gif
 *.webp
 

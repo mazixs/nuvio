@@ -36,6 +36,7 @@ Documents are grouped by purpose. The first four sections describe how Nuvio wor
 
 - [ADR-001: TikTok audio and HEVC compatibility on iOS](decisions/adr-001-tiktok-audio-hevc-compatibility.md)
 - [ADR-002: Video compatibility with Telegram on iOS](decisions/adr-002-ios-video-compatibility.md)
+- [ADR-003: Server-rendered platform overview](decisions/adr-003-prism-webui.md)
 
 ## Research
 

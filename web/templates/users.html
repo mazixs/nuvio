@@ -1,59 +1,38 @@
 {% extends "base.html" %}
+{% from "_shared.html" import pagination, person, access_label with context %}
 {% block title %}{{ t('Users') }}{% endblock %}
-{% block nav_users %}active{% endblock %}
 {% block content %}
-
 <div class="page-header">
-    <div>
-        <h1>{{ t('Users') }}</h1>
-        <p class="subtitle">{{ t('All registered bot users') }}</p>
-    </div>
-</div>
-
-<div class="table-wrapper animate-in">
-    <table class="table">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>{{ t('Handle') }}</th>
-                <th>{{ t('Name') }}</th>
-                <th>{{ t('Language') }}</th>
-                <th>{{ t('First visit') }}</th>
-                <th>{{ t('Last visit') }}</th>
-                <th>{{ t('Requests') }}</th>
-                <th>{{ t('Events') }}</th>
-                <th>{{ t('Access') }}</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for u in users %}
-            <tr class="clickable-row" onclick="location.href='/users/{{ u.user_id }}'">
-                <td class="rank-cell"><a href="/users/{{ u.user_id }}">{{ u.user_id }}</a></td>
-                <td>{{ u.username or '-' }}</td>
-                <td>{{ u.first_name or '' }} {{ u.last_name or '' }}</td>
-                <td>{{ u.language_code or '-' }}</td>
-                <td>{{ u.first_seen[:10] }}</td>
-                <td>{{ u.last_seen[:10] }}</td>
-                <td><strong>{{ u.total_downloads }}</strong></td>
-                <td>{{ u.total_events }}</td>
-                <td>{% if u.is_blocked %}<span class="badge badge-danger">{{ t('Blocked') }}</span>{% else %}{{ t('Allowed') }}{% endif %}</td>
-            </tr>
+    <h1>{{ t('Users') }}</h1>
+    <form class="user-search" action="/users" role="search">
+        <input type="search" name="q" value="{{ query }}" placeholder="{{ t('ID or @username') }}" aria-label="{{ t('ID or @username') }}" maxlength="128">
+        <select name="access" aria-label="{{ t('Access') }}">
+            {% for value, label in [('all', 'All users'), ('allowed', 'Allowed users'), ('blocked', 'Blocked users')] %}
+            <option value="{{ value }}" {% if access == value %}selected{% endif %}>{{ t(label) }}</option>
             {% endfor %}
-            {% if not users %}
-            <tr><td colspan="9" class="empty">{{ t('No users') }}</td></tr>
-            {% endif %}
-        </tbody>
-    </table>
+        </select>
+        <button class="btn" type="submit">{{ t('Search') }}</button>
+    </form>
 </div>
-
-<div class="pagination">
-    {% if page > 1 %}
-    <a href="/users?page={{ page - 1 }}" class="btn">{{ t('Previous') }}</a>
-    {% endif %}
-    <span class="page-info">{{ t('Page') }} {{ page }}</span>
-    {% if has_next %}
-    <a href="/users?page={{ page + 1 }}" class="btn">{{ t('Next') }}</a>
-    {% endif %}
+<div class="directory">
+    <div class="directory-head">
+        {% for label in ['User','Language','First visit','Last visit','Requests','Events','Access'] %}
+        <span>{{ t(label) }}</span>
+        {% endfor %}
+    </div>
+    {% for u in users %}
+    <a class="person-row" href="/users/{{ u.user_id }}">
+        {{ person(u) }}
+        <span>{{ u.language_code or '—' }}</span>
+        <span>{{ u.first_seen[:10] }}</span>
+        <span class="last-seen">{{ u.last_seen[:10] }}</span>
+        <span>{{ u.total_downloads }}</span>
+        <span>{{ u.total_events }}</span>
+        {{ access_label(u.is_blocked) }}
+    </a>
+    {% else %}
+    <p class="empty">{{ t('No users') }}</p>
+    {% endfor %}
 </div>
-
+{{ pagination('/users', filters) }}
 {% endblock %}

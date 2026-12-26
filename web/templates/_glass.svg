@@ -1,0 +1,107 @@
+{# Порядок от нижней пластины к верхней. #}
+{% set plates = [
+    ('x', '#454054', '#babad3', '#272032', '#130f25', '#d6cbff'),
+    ('rutube', '#5375ff', '#b4dafd', '#2445f3', '#132a99', '#adeaff'),
+    ('vk', '#a17af8', '#d6c6ff', '#8344fc', '#4e26b0', '#eccdff'),
+    ('instagram', '#ffbb06', '#fff39b', '#ff930c', '#d77700', '#ffffc8'),
+    ('tiktok', '#ff5375', '#ffa879', '#fb145b', '#a80431', '#ffcab5'),
+    ('youtube', '#ff5a0b', '#ffb451', '#ff3500', '#9e1d00', '#ffdb71')
+] %}
+<svg class="prism-glass" viewBox="0 0 720 586" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+        <filter id="glass-blur" x="-60%" y="-90%" width="220%" height="280%"><feGaussianBlur stdDeviation="13"/></filter>
+        <filter id="glass-wide" x="-60%" y="-100%" width="220%" height="300%"><feGaussianBlur stdDeviation="27"/></filter>
+        <path id="glass-face" d="M-245 -16 L-48 -102 Q0 -123 48 -102 L245 -16 Q282 0 245 16 L48 102 Q0 123 -48 102 L-245 16 Q-282 0 -245 -16Z"/>
+        <path id="glass-front" d="M-263.5 0 Q-263.5 8 -245 16 L-48 102 Q0 123 48 102 L245 16 Q263.5 8 263.5 0" fill="none"/>
+        <path id="glass-side" d="M-263.5 0 Q-263.5 8 -245 16 L-48 102 Q0 123 48 102 L245 16 Q263.5 8 263.5 0 V22 Q263.5 30 245 38 L48 124 Q0 145 -48 124 L-245 38 Q-263.5 30 -263.5 22Z"/>
+    </defs>
+    <use href="#glass-face" transform="translate(345 479) scale(1.09 .78)" fill="#523e8a" opacity=".26" filter="url(#glass-wide)"/>
+    <use href="#glass-face" transform="translate(332 464) scale(1.19 1.06)" fill="none" stroke="#cbc9d4" stroke-dasharray="4 5"/>
+    {% for key, base, light, hot, deep, pale in plates %}
+    <defs>
+        <linearGradient id="glass-a-{{ key }}" x1="0" x2="95%" y1="15%" y2="84%">
+            <stop offset="0%" stop-color="{{ pale }}"/>
+            <stop offset="10%" stop-color="{{ light }}"/>
+            <stop offset="32%" stop-color="{{ base }}"/>
+            <stop offset="64%" stop-color="{{ hot }}"/>
+            <stop offset="89%" stop-color="{{ base }}"/>
+            <stop offset="100%" stop-color="{{ pale }}"/>
+        </linearGradient>
+        <linearGradient id="glass-b-{{ key }}">
+            <stop offset="0%" stop-color="{{ deep }}"/>
+            <stop offset=".5%" stop-color="{{ base }}"/>
+            <stop offset="1.3%" stop-color="{{ pale }}"/>
+            <stop offset="2.5%" stop-color="#fff" stop-opacity=".84"/>
+            <stop offset="4%" stop-color="{{ base }}"/>
+            <stop offset="6%" stop-color="{{ hot }}"/>
+            <stop offset="9%" stop-color="{{ light }}"/>
+            <stop offset="22%" stop-color="{{ base }}"/>
+            <stop offset="38%" stop-color="{{ hot }}"/>
+            <stop offset="43%" stop-color="{{ base }}"/>
+            <stop offset="46%" stop-color="{{ light }}"/>
+            <stop offset="48%" stop-color="{{ pale }}"/>
+            <stop offset="49%" stop-color="#fff"/>
+            <stop offset="50%" stop-color="{{ light }}"/>
+            <stop offset="52%" stop-color="{{ base }}"/>
+            <stop offset="55%" stop-color="{{ hot }}"/>
+            <stop offset="61%" stop-color="{{ deep }}"/>
+            <stop offset="78%" stop-color="{{ hot }}"/>
+            <stop offset="89%" stop-color="{{ base }}"/>
+            <stop offset="94%" stop-color="{{ light }}"/>
+            <stop offset="97%" stop-color="#fff"/>
+            <stop offset="98.6%" stop-color="{{ base }}"/>
+            <stop offset="100%" stop-color="{{ deep }}"/>
+        </linearGradient>
+        <linearGradient id="glass-r-{{ key }}">
+            <stop offset="0%" stop-color="#fff" stop-opacity=".9"/>
+            <stop offset="6%" stop-color="{{ pale }}" stop-opacity=".28"/>
+            <stop offset="29%" stop-color="#fff" stop-opacity=".16"/>
+            <stop offset="44%" stop-color="#fff" stop-opacity=".65"/>
+            <stop offset="50%" stop-color="#fff"/>
+            <stop offset="56%" stop-color="{{ light }}"/>
+            <stop offset="70%" stop-color="#fff" stop-opacity=".36"/>
+            <stop offset="90%" stop-color="#fff" stop-opacity=".6"/>
+            <stop offset="97%" stop-color="#fff"/>
+            <stop offset="100%" stop-color="{{ light }}"/>
+        </linearGradient>
+        <linearGradient id="glass-h-{{ key }}" x1="50%" x2="50%" y1="0%" y2="100%">
+            <stop offset="0%" stop-color="{{ deep }}" stop-opacity=".9"/>
+            <stop offset="16%" stop-color="{{ deep }}" stop-opacity=".7"/>
+            <stop offset="52%" stop-color="{{ hot }}" stop-opacity=".3"/>
+            <stop offset="78%" stop-color="{{ pale }}" stop-opacity=".28"/>
+            <stop offset="100%" stop-color="#fff" stop-opacity=".12"/>
+        </linearGradient>
+        <radialGradient id="glass-l-{{ key }}" cx="17%" cy="37%" r="62%">
+            <stop stop-color="{{ pale }}" stop-opacity=".85"/>
+            <stop offset="1" stop-color="{{ light }}" stop-opacity="0"/>
+        </radialGradient>
+    </defs>
+    <g transform="translate(331 {{ 118 + 66 * loop.revindex0 }})">
+        {% if platform_link is defined %}<a href="{{ platform_link(key) }}" tabindex="-1">{% endif %}
+        <g class="layer{% if selected is defined and selected %} {{ 'pick' if selected.id == key else 'dim' }}{% endif %}" data-source="{{ key }}">
+            <use href="#glass-face" fill="{{ deep }}" opacity=".28" filter="url(#glass-blur)" transform="translate(0 40)"/>
+            <use href="#glass-face" transform="translate(0 22)" fill="{{ base }}" opacity=".65" stroke="{{ light }}" stroke-width="2"/>
+            <use href="#glass-side" fill="url(#glass-b-{{ key }})" opacity=".92" stroke="{{ hot }}" stroke-width=".7"/>
+            <use href="#glass-side" fill="url(#glass-h-{{ key }})" opacity=".35"/>
+            <use href="#glass-front" transform="translate(0 20)" stroke="url(#glass-r-{{ key }})" fill="none" stroke-width="3" opacity=".8"/>
+            <use href="#glass-front" transform="translate(0 17)" stroke="{{ deep }}" fill="none" stroke-width="1" opacity=".28"/>
+            <use href="#glass-face" fill="url(#glass-a-{{ key }})" stroke="url(#glass-r-{{ key }})" stroke-width="2.8" opacity=".96"/>
+            <use href="#glass-face" fill="url(#glass-l-{{ key }})" opacity=".76"/>
+            <use href="#glass-face" transform="scale(.97 .94)" fill="none" stroke="url(#glass-r-{{ key }})" opacity=".45" stroke-width="2"/>
+            <use href="#glass-face" transform="scale(.956 .925)" fill="none" stroke="{{ hot }}" opacity=".45" stroke-width="1.5"/>
+            <use href="#glass-front" stroke="url(#glass-r-{{ key }})" fill="none" stroke-width="2.5" transform="translate(0 1)"/>
+            <path d="M-225 16L-41 96Q-36 98 -24 100L-187 12Z" fill="#fff" opacity=".10"/>
+            <path d="M-209 -20L-58 -86 Q-6 -109 45 -92 L185 -30 L-14 3Z" fill="{{ pale }}" opacity=".12" filter="url(#glass-blur)"/>
+            {% if not loop.last %}
+            <use href="#glass-face" transform="translate(0 -35) scale(.93 .93)" fill="{{ deep }}" opacity=".65" filter="url(#glass-blur)"/>
+            {% else %}
+            <g transform="matrix(1 .436 -1 .436 0 -2)">
+                <path fill="#fff" opacity=".94" fill-rule="evenodd"
+                      d="M-48 -38 Q-62 -37 -63 0Q-62 37 -48 38Q0 42 48 38Q62 37 63 0Q62 -37 48 -38Q0 -42 -48 -38ZM-12 -17L19 0 -12 17Z"/>
+            </g>
+            {% endif %}
+        </g>
+        {% if platform_link is defined %}</a>{% endif %}
+    </g>
+    {% endfor %}
+</svg>

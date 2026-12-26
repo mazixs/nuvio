@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ t('API keys') }}{% endblock %}
-{% block nav_api_keys %}active{% endblock %}
 {% macro moment(value) %}{% if value %}<time datetime="{{ value }}">{{ value[:16] | replace('T', ' ') }} UTC</time>{% else %}-{% endif %}{% endmacro %}
 {% macro expiry_fields(prefix, selected) %}
-<div class="form-group">
+<div class="key-field">
     <label for="{{ prefix }}-expiry">{{ t('Expires') }}</label>
     <select id="{{ prefix }}-expiry" name="expiry" data-expiry-choice>
         {% for days in expiry_presets %}
@@ -13,7 +12,7 @@
         <option value="never">{{ t('No expiry') }}</option>
     </select>
 </div>
-<div class="form-group" data-expiry-date>
+<div class="key-field" data-expiry-date>
     <label for="{{ prefix }}-expiry-date">{{ t('Expiry date (UTC)') }}</label>
     <input type="date" id="{{ prefix }}-expiry-date" name="expiry_date" min="{{ today }}">
 </div>
@@ -27,8 +26,8 @@
     </div>
 </div>
 
-{% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
-{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+{% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+{% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
 
 {% if revealed %}
 <section class="api-key-reveal" aria-labelledby="reveal-title">
@@ -41,60 +40,70 @@
 </section>
 {% endif %}
 
-<section class="moderation-section" aria-labelledby="create-title">
+<section class="key-create" aria-labelledby="create-title">
     <h2 id="create-title">{{ t('Create a key') }}</h2>
     <form method="POST" action="/api-keys" class="api-key-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-group">
+        <div class="key-field">
             <label for="key-name">{{ t('Key name') }}</label>
             <input type="text" id="key-name" name="name" maxlength="{{ name_max_length }}" required autocomplete="off"
                    placeholder="{{ t('Client or integration') }}">
         </div>
         {{ expiry_fields('create', default_expiry) }}
-        <button type="submit" class="btn btn-primary">{{ t('Create key') }}</button>
+        <button type="submit" class="btn">{{ t('Create key') }}</button>
     </form>
 </section>
 
-<section class="moderation-section" aria-labelledby="keys-title">
-    <h2 id="keys-title">{{ t('Issued keys') }}</h2>
+<section class="key-list" aria-labelledby="keys-title">
+    <h2 id="keys-title">{{ t('Issued keys') }} <span>{{ keys | length }}</span></h2>
     {% for key in keys %}
-    <article class="api-key-entry" aria-labelledby="key-{{ key.id }}-name">
-        <header class="api-key-head">
-            <h3 id="key-{{ key.id }}-name">{{ key.name }}</h3>
-            <code>{{ key.prefix }}…</code>
-            {% if key.status == 'active' %}<span class="badge badge-active">{{ t('Active') }}</span>
-            {% elif key.status == 'expired' %}<span class="badge badge-warn">{{ t('Expired') }}</span>
-            {% else %}<span class="badge badge-danger">{{ t('Revoked') }}</span>{% endif %}
-        </header>
-        <dl class="api-key-meta">
-            <div><dt>{{ t('Created') }}</dt><dd>{{ moment(key.created_at) }}</dd></div>
-            <div><dt>{{ t('Expires') }}</dt><dd>{% if key.expires_at %}{{ moment(key.expires_at) }}{% else %}{{ t('No expiry') }}{% endif %}</dd></div>
-            <div><dt>{{ t('Last used') }}</dt><dd>{% if key.last_used_at %}{{ moment(key.last_used_at) }}{% else %}{{ t('Not used yet') }}{% endif %}</dd></div>
-            <div><dt>{{ t('Downloads') }}</dt><dd>{{ key.downloads_total }}</dd></div>
-            {% if key.rotated_at %}<div><dt>{{ t('Rotated') }}</dt><dd>{{ moment(key.rotated_at) }}</dd></div>{% endif %}
-            {% if key.revoked_at %}<div><dt>{{ t('Revoked') }}</dt><dd>{{ moment(key.revoked_at) }}</dd></div>{% endif %}
-        </dl>
-        {% if key.grace_until %}
-        <p class="subtitle">{{ t('The previous key also works until') }} {{ moment(key.grace_until) }}.</p>
-        {% endif %}
-
-        {% if key.status == 'revoked' %}
-        <form method="POST" action="/api-keys/{{ key.id }}/delete" class="api-key-action"
-              data-confirm="{{ t('Delete this key and its history?') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit" class="btn btn-danger">{{ t('Delete') }}</button>
-        </form>
-        {% else %}
-        <div class="api-key-actions">
+    <details class="key-record">
+        <summary>
+            <span class="key-name">
+                <strong>{{ key.name }}</strong>
+                <code>{{ key.prefix }}…</code>
+            </span>
+            <span class="key-status {{ key.status }}">
+                {% if key.status == 'active' %}{{ t('Active') }}
+                {% elif key.status == 'expired' %}{{ t('Expired') }}
+                {% else %}{{ t('Revoked') }}{% endif %}
+            </span>
+            <span class="key-meta">
+                <small>{{ t('Expires') }}</small>
+                {% if key.expires_at %}{{ moment(key.expires_at) }}{% else %}{{ t('No expiry') }}{% endif %}
+            </span>
+            <span class="key-meta">
+                <small>{{ t('Last used') }}</small>
+                {% if key.last_used_at %}{{ moment(key.last_used_at) }}{% else %}{{ t('Not used yet') }}{% endif %}
+            </span>
+            <span class="key-meta"><small>{{ t('Downloads') }}</small>{{ key.downloads_total }}</span>
+            <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            {% if key.grace_until %}
+            <span class="key-grace">{{ t('The previous key also works until') }} {{ moment(key.grace_until) }}.</span>
+            {% endif %}
+        </summary>
+        <div class="key-history">
+            <span>{{ t('Created') }} {{ moment(key.created_at) }}</span>
+            {% if key.rotated_at %}<span>{{ t('Rotated') }} {{ moment(key.rotated_at) }}</span>{% endif %}
+            {% if key.revoked_at %}<span>{{ t('Revoked') }} {{ moment(key.revoked_at) }}</span>{% endif %}
+        </div>
+        <div class="key-actions">
+            {% if key.status == 'revoked' %}
+            <form method="POST" action="/api-keys/{{ key.id }}/delete" class="api-key-action"
+                  data-confirm="{{ t('Delete this key and its history?') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn danger">{{ t('Delete') }}</button>
+            </form>
+            {% else %}
             <form method="POST" action="/api-keys/{{ key.id }}/expiry" class="api-key-action">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 {{ expiry_fields('key-' ~ key.id, default_expiry) }}
-                <button type="submit" class="btn">{{ t('Change expiry') }}</button>
+                <button type="submit" class="btn secondary">{{ t('Change expiry') }}</button>
             </form>
             <form method="POST" action="/api-keys/{{ key.id }}/rotate" class="api-key-action"
                   data-confirm="{{ t('Issue a new key? Clients must switch to it.') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <div class="form-group">
+                <div class="key-field">
                     <label for="key-{{ key.id }}-grace">{{ t('Grace period for the old key') }}</label>
                     <select id="key-{{ key.id }}-grace" name="grace_hours">
                         {% for hours in grace_hours %}
@@ -102,24 +111,24 @@
                         {% endfor %}
                     </select>
                 </div>
-                <button type="submit" class="btn">{{ t('Rotate') }}</button>
+                <button type="submit" class="btn secondary">{{ t('Rotate') }}</button>
             </form>
             <form method="POST" action="/api-keys/{{ key.id }}/revoke" class="api-key-action"
                   data-confirm="{{ t('Revoke this key? Requests with it will be rejected immediately.') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button type="submit" class="btn btn-danger">{{ t('Revoke') }}</button>
+                <button type="submit" class="btn danger">{{ t('Revoke') }}</button>
             </form>
+            {% endif %}
         </div>
-        {% endif %}
-    </article>
+    </details>
     {% else %}
-    <p class="empty">{{ t('No API keys yet') }}</p>
+    <p class="key-empty">{{ t('No API keys yet') }}</p>
     {% endfor %}
 </section>
 
 {% set base_url = request.url.scheme ~ '://' ~ request.url.hostname ~ ':' ~ api_port %}
-<section class="moderation-section" aria-labelledby="usage-title">
-    <h2 id="usage-title">{{ t('Usage') }}</h2>
+<details class="key-usage">
+    <summary>{{ t('Usage') }} <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
     <p>{{ t('The API listens on port {port}. Publish it through an HTTPS reverse proxy: a key sent over plain HTTP can be intercepted.', port=api_port) }}</p>
     <p>{{ t('Interactive reference:') }} <code>{{ base_url }}/api/docs</code></p>
     <pre class="api-key-example"><code>curl -X POST {{ base_url }}/api/v1/downloads \
@@ -132,7 +141,7 @@ curl {{ base_url }}/api/v1/downloads/JOB_ID \
 
 curl -OJ {{ base_url }}/api/v1/downloads/JOB_ID/file \
   -H "Authorization: Bearer $NUVIO_API_KEY"</code></pre>
-</section>
+</details>
 
 <script>
 (function () {
@@ -143,6 +152,7 @@ curl -OJ {{ base_url }}/api/v1/downloads/JOB_ID/file \
             var custom = choice.value === 'custom';
             dateGroup.hidden = !custom;
             dateInput.required = custom;
+            dateInput.disabled = !custom;
         }
         choice.addEventListener('change', sync);
         sync();
@@ -167,7 +177,7 @@ curl -OJ {{ base_url }}/api/v1/downloads/JOB_ID/file \
             if (navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText(source.textContent).then(function () {
                     button.textContent = button.dataset.copied;
-                });
+                }).catch(function () { /* ключ остаётся выделенным для ручного копирования */ });
             }
         });
     });
