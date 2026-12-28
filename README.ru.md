@@ -83,4 +83,4 @@ python main.py
 - [Обращения и модерация](docs/guides/feedback-and-moderation.md) · [Кеш медиа](docs/guides/cache-and-delivery.md) · [HTTP API](docs/guides/api.md)
 - [Архитектура](docs/reference/architecture.md) · [Разработка](docs/guides/contributing.md) · [Все материалы](docs/index.md)
 
-[yt-dlp `2026.12.18.232715.dev0`](requirements.in) · [Лицензия Apache 2.0](LICENSE)
+[yt-dlp `2026.12.22.232701.dev0`](requirements.in) · [Лицензия Apache 2.0](LICENSE)
