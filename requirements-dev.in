@@ -2,8 +2,8 @@
 
 # Инструменты разработки и CI
 pytest==9.2.0
-coverage==7.18.0
+coverage==7.18.1
 ruff==0.17.8
 
 # TestClient для FastAPI/Starlette
-httpx2==2.18.1
+httpx2==2.18.2
